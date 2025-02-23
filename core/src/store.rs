@@ -1,0 +1,846 @@
+use crate::db;
+use crate::model::*;
+use chrono::NaiveDate;
+use rusqlite::{Connection, OptionalExtension, Row, params};
+use serde::Serialize;
+use std::collections::HashMap;
+use std::path::Path;
+
+pub type Result<T> = rusqlite::Result<T>;
+
+pub struct Store {
+    pub(crate) conn: Connection,
+}
+
+const TASK_COLS: &str = "uid, title, notes, start, start_date, evening, deadline, project, heading, area, \
+    status, completed_at, trashed_at, sort_order, today_order, created_at";
+
+const PROJECT_COLS: &str =
+    "uid, title, notes, area, start, start_date, deadline, status, completed_at, trashed_at, sort_order, created_at";
+
+fn task_row(r: &Row) -> Result<Task> {
+    Ok(Task {
+        uid: r.get(0)?,
+        title: r.get(1)?,
+        notes: r.get(2)?,
+        start: Start::parse(&r.get::<_, String>(3)?),
+        start_date: r.get(4)?,
+        evening: r.get(5)?,
+        deadline: r.get(6)?,
+        project: r.get(7)?,
+        heading: r.get(8)?,
+        area: r.get(9)?,
+        status: Status::parse(&r.get::<_, String>(10)?),
+        completed_at: r.get(11)?,
+        trashed_at: r.get(12)?,
+        sort_order: r.get(13)?,
+        today_order: r.get(14)?,
+        created_at: r.get(15)?,
+    })
+}
+
+fn project_row(r: &Row) -> Result<Project> {
+    Ok(Project {
+        uid: r.get(0)?,
+        title: r.get(1)?,
+        notes: r.get(2)?,
+        area: r.get(3)?,
+        start: Start::parse(&r.get::<_, String>(4)?),
+        start_date: r.get(5)?,
+        deadline: r.get(6)?,
+        status: Status::parse(&r.get::<_, String>(7)?),
+        completed_at: r.get(8)?,
+        trashed_at: r.get(9)?,
+        sort_order: r.get(10)?,
+        created_at: r.get(11)?,
+    })
+}
+
+pub fn now_millis() -> i64 {
+    chrono::Utc::now().timestamp_millis()
+}
+
+#[derive(Debug, Default, Clone, serde::Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct NewTask {
+    pub title: String,
+    pub notes: String,
+    pub when: Option<When>,
+    pub deadline: Option<NaiveDate>,
+    pub destination: Option<Destination>,
+    pub tags: Vec<String>,
+    pub checklist: Vec<String>,
+    pub order: Option<f64>,
+    pub in_today: bool,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TaskDetail {
+    pub task: Task,
+    pub checklist: Vec<ChecklistItem>,
+    pub tags: Vec<String>,
+}
+
+#[derive(Debug, Clone, Default)]
+pub struct Snapshot {
+    pub tasks: Vec<Task>,
+    pub projects: Vec<Project>,
+    pub areas: Vec<Area>,
+    pub headings: Vec<Heading>,
+    pub tags: Vec<Tag>,
+    pub task_tags: HashMap<String, Vec<String>>,
+    pub checklist: HashMap<String, (u32, u32)>,
+    pub progress: HashMap<String, (u32, u32)>,
+}
+
+impl Store {
+    pub fn open(path: &Path) -> Result<Store> {
+        let store = Store { conn: db::open(path)? };
+        store.tidy()?;
+        Ok(store)
+    }
+
+    pub fn in_memory() -> Result<Store> {
+        Ok(Store { conn: db::in_memory()? })
+    }
+
+    fn tidy(&self) -> Result<()> {
+        self.conn.execute(
+            "DELETE FROM tasks WHERE TRIM(title) = '' AND TRIM(notes) = '' AND uid NOT IN (SELECT task FROM checklist)",
+            [],
+        )?;
+        let month_ago = now_millis() - 30 * 86_400_000;
+        self.conn.execute("DELETE FROM tasks WHERE trashed_at < ?1", [month_ago])?;
+        self.conn.execute("DELETE FROM projects WHERE trashed_at < ?1", [month_ago])?;
+        Ok(())
+    }
+
+    pub fn transaction<T>(&mut self, f: impl FnOnce(&Store) -> Result<T>) -> Result<T> {
+        self.conn.execute_batch("BEGIN")?;
+        match f(self) {
+            Ok(v) => {
+                self.conn.execute_batch("COMMIT")?;
+                Ok(v)
+            }
+            Err(e) => {
+                let _ = self.conn.execute_batch("ROLLBACK");
+                Err(e)
+            }
+        }
+    }
+
+    pub fn task(&self, uid: &str) -> Result<Option<Task>> {
+        self.conn
+            .query_row(&format!("SELECT {TASK_COLS} FROM tasks WHERE uid = ?1"), [uid], task_row)
+            .optional()
+    }
+
+    fn tasks_where(&self, clause: &str, args: impl rusqlite::Params) -> Result<Vec<Task>> {
+        let mut stmt = self.conn.prepare(&format!("SELECT {TASK_COLS} FROM tasks WHERE {clause}"))?;
+        stmt.query_map(args, task_row)?.collect()
+    }
+
+    pub fn project(&self, uid: &str) -> Result<Option<Project>> {
+        self.conn
+            .query_row(&format!("SELECT {PROJECT_COLS} FROM projects WHERE uid = ?1"), [uid], project_row)
+            .optional()
+    }
+
+    fn projects_where(&self, clause: &str, args: impl rusqlite::Params) -> Result<Vec<Project>> {
+        let mut stmt = self.conn.prepare(&format!("SELECT {PROJECT_COLS} FROM projects WHERE {clause}"))?;
+        stmt.query_map(args, project_row)?.collect()
+    }
+
+    pub fn areas(&self) -> Result<Vec<Area>> {
+        let mut stmt = self.conn.prepare("SELECT uid, title, sort_order, collapsed FROM areas ORDER BY sort_order")?;
+        stmt.query_map([], |r| Ok(Area { uid: r.get(0)?, title: r.get(1)?, sort_order: r.get(2)?, collapsed: r.get(3)? }))?
+            .collect()
+    }
+
+    pub fn headings(&self) -> Result<Vec<Heading>> {
+        let mut stmt = self.conn.prepare("SELECT uid, project, title, sort_order FROM headings ORDER BY sort_order")?;
+        stmt.query_map([], |r| Ok(Heading { uid: r.get(0)?, project: r.get(1)?, title: r.get(2)?, sort_order: r.get(3)? }))?
+            .collect()
+    }
+
+    pub fn tags(&self) -> Result<Vec<Tag>> {
+        let mut stmt = self.conn.prepare("SELECT uid, title, sort_order FROM tags ORDER BY sort_order, title")?;
+        stmt.query_map([], |r| Ok(Tag { uid: r.get(0)?, title: r.get(1)?, sort_order: r.get(2)? }))?.collect()
+    }
+
+    pub fn checklist(&self, task: &str) -> Result<Vec<ChecklistItem>> {
+        let mut stmt =
+            self.conn.prepare("SELECT uid, task, title, done, sort_order FROM checklist WHERE task = ?1 ORDER BY sort_order")?;
+        stmt.query_map([task], |r| {
+            Ok(ChecklistItem { uid: r.get(0)?, task: r.get(1)?, title: r.get(2)?, done: r.get(3)?, sort_order: r.get(4)? })
+        })?
+        .collect()
+    }
+
+    pub fn task_tags(&self, task: &str) -> Result<Vec<String>> {
+        let mut stmt = self.conn.prepare(
+            "SELECT tags.title FROM task_tags JOIN tags ON tags.uid = task_tags.tag WHERE task_tags.task = ?1 ORDER BY tags.sort_order, tags.title",
+        )?;
+        stmt.query_map([task], |r| r.get(0))?.collect()
+    }
+
+    pub fn detail(&self, uid: &str) -> Result<Option<TaskDetail>> {
+        let Some(task) = self.task(uid)? else { return Ok(None) };
+        Ok(Some(TaskDetail { checklist: self.checklist(uid)?, tags: self.task_tags(uid)?, task }))
+    }
+
+    pub fn snapshot(&self, keep: &[String]) -> Result<Snapshot> {
+        let mut tasks = self.tasks_where("status = 'OPEN' AND trashed_at IS NULL ORDER BY sort_order", [])?;
+        for uid in keep {
+            if let Some(t) = self.task(uid)? {
+                if !t.is_open() && t.trashed_at.is_none() {
+                    tasks.push(t);
+                }
+            }
+        }
+        let projects = self.projects_where("trashed_at IS NULL AND status = 'OPEN' ORDER BY sort_order", [])?;
+        let mut task_tags: HashMap<String, Vec<String>> = HashMap::new();
+        {
+            let mut stmt = self.conn.prepare(
+                "SELECT task_tags.task, tags.title FROM task_tags JOIN tags ON tags.uid = task_tags.tag ORDER BY tags.sort_order, tags.title",
+            )?;
+            let rows = stmt.query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?)))?;
+            for row in rows {
+                let (task, tag) = row?;
+                task_tags.entry(task).or_default().push(tag);
+            }
+        }
+        let mut checklist = HashMap::new();
+        {
+            let mut stmt = self.conn.prepare("SELECT task, SUM(done), COUNT(*) FROM checklist GROUP BY task")?;
+            let rows = stmt.query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, u32>(1)?, r.get::<_, u32>(2)?)))?;
+            for row in rows {
+                let (task, done, total) = row?;
+                checklist.insert(task, (done, total));
+            }
+        }
+        let mut progress = HashMap::new();
+        {
+            let mut stmt = self.conn.prepare(
+                "SELECT project, SUM(status != 'OPEN'), COUNT(*) FROM tasks WHERE project IS NOT NULL AND trashed_at IS NULL GROUP BY project",
+            )?;
+            let rows = stmt.query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, u32>(1)?, r.get::<_, u32>(2)?)))?;
+            for row in rows {
+                let (project, done, total) = row?;
+                progress.insert(project, (done, total));
+            }
+        }
+        Ok(Snapshot {
+            tasks,
+            projects,
+            areas: self.areas()?,
+            headings: self.headings()?,
+            tags: self.tags()?,
+            task_tags,
+            checklist,
+            progress,
+        })
+    }
+
+    pub fn logged(&self, project: Option<&str>, limit: u32) -> Result<Vec<Task>> {
+        match project {
+            Some(p) => self.tasks_where(
+                "status != 'OPEN' AND trashed_at IS NULL AND project = ?1 ORDER BY completed_at DESC LIMIT ?2",
+                params![p, limit],
+            ),
+            None => self.tasks_where("status != 'OPEN' AND trashed_at IS NULL ORDER BY completed_at DESC LIMIT ?1", [limit]),
+        }
+    }
+
+    pub fn logged_projects(&self) -> Result<Vec<Project>> {
+        self.projects_where("status != 'OPEN' AND trashed_at IS NULL ORDER BY completed_at DESC", [])
+    }
+
+    pub fn trashed(&self) -> Result<(Vec<Task>, Vec<Project>)> {
+        Ok((
+            self.tasks_where(
+                "trashed_at IS NOT NULL AND (project IS NULL OR project NOT IN (SELECT uid FROM projects WHERE trashed_at IS NOT NULL)) ORDER BY trashed_at DESC",
+                [],
+            )?,
+            self.projects_where("trashed_at IS NOT NULL ORDER BY trashed_at DESC", [])?,
+        ))
+    }
+
+    fn min_order(&self, column: &str) -> Result<f64> {
+        let v: Option<f64> = self.conn.query_row(&format!("SELECT MIN({column}) FROM tasks"), [], |r| r.get(0))?;
+        Ok(v.unwrap_or(0.0))
+    }
+
+    fn save(&self, t: &Task) -> Result<()> {
+        self.conn.execute(
+            &format!("INSERT OR REPLACE INTO tasks ({TASK_COLS}) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16)"),
+            params![
+                t.uid,
+                t.title,
+                t.notes,
+                t.start.as_str(),
+                t.start_date,
+                t.evening,
+                t.deadline,
+                t.project,
+                t.heading,
+                t.area,
+                t.status.as_str(),
+                t.completed_at,
+                t.trashed_at,
+                t.sort_order,
+                t.today_order,
+                t.created_at
+            ],
+        )?;
+        Ok(())
+    }
+
+    // REPLACE would delete the row first and take its checklist and tags with it
+    fn update(&self, t: &Task) -> Result<()> {
+        self.conn.execute(
+            "UPDATE tasks SET title = ?2, notes = ?3, start = ?4, start_date = ?5, evening = ?6, deadline = ?7, project = ?8,
+             heading = ?9, area = ?10, status = ?11, completed_at = ?12, trashed_at = ?13, sort_order = ?14, today_order = ?15
+             WHERE uid = ?1",
+            params![
+                t.uid,
+                t.title,
+                t.notes,
+                t.start.as_str(),
+                t.start_date,
+                t.evening,
+                t.deadline,
+                t.project,
+                t.heading,
+                t.area,
+                t.status.as_str(),
+                t.completed_at,
+                t.trashed_at,
+                t.sort_order,
+                t.today_order
+            ],
+        )?;
+        Ok(())
+    }
+
+    fn edit(&self, uids: &[String], mut change: impl FnMut(&mut Task)) -> Result<()> {
+        for uid in uids {
+            if let Some(mut t) = self.task(uid)? {
+                change(&mut t);
+                self.update(&t)?;
+            }
+        }
+        Ok(())
+    }
+
+    pub fn add_task(&mut self, new: NewTask, today: NaiveDate) -> Result<String> {
+        self.transaction(|s| {
+            let now = now_millis();
+            let mut task = Task {
+                uid: new_uid(),
+                title: new.title.trim().to_string(),
+                notes: new.notes.clone(),
+                start: Start::Inbox,
+                start_date: None,
+                evening: false,
+                deadline: new.deadline,
+                project: None,
+                heading: None,
+                area: None,
+                status: Status::Open,
+                completed_at: None,
+                trashed_at: None,
+                sort_order: s.min_order("sort_order")? - 1.0,
+                today_order: s.min_order("today_order")? - 1.0,
+                created_at: now,
+            };
+            if let Some(order) = new.order {
+                if new.in_today { task.today_order = order } else { task.sort_order = order }
+            }
+            if let Some(d) = &new.destination {
+                s.place(&mut task, d)?;
+            }
+            if let Some(w) = &new.when {
+                task.schedule(Some(w), today);
+            }
+            s.save(&task)?;
+            for (i, title) in new.checklist.iter().enumerate() {
+                s.conn.execute(
+                    "INSERT INTO checklist (uid, task, title, done, sort_order) VALUES (?1, ?2, ?3, 0, ?4)",
+                    params![new_uid(), task.uid, title, i as f64 + 1.0],
+                )?;
+            }
+            s.set_tags_inner(&task.uid, &new.tags)?;
+            Ok(task.uid)
+        })
+    }
+
+    fn place(&self, t: &mut Task, d: &Destination) -> Result<()> {
+        let leave_inbox = |t: &mut Task| {
+            if t.start == Start::Inbox {
+                t.start = Start::Anytime
+            }
+        };
+        match d {
+            Destination::Inbox => {
+                t.project = None;
+                t.heading = None;
+                t.area = None;
+                t.start = Start::Inbox;
+                t.start_date = None;
+                t.evening = false;
+            }
+            Destination::Nowhere => {
+                t.project = None;
+                t.heading = None;
+                t.area = None;
+                leave_inbox(t);
+            }
+            Destination::Area(a) => {
+                t.project = None;
+                t.heading = None;
+                t.area = Some(a.clone());
+                leave_inbox(t);
+            }
+            Destination::Project(p) => {
+                t.project = Some(p.clone());
+                t.heading = None;
+                t.area = None;
+                leave_inbox(t);
+            }
+            Destination::Heading(h) => {
+                let project: Option<String> =
+                    self.conn.query_row("SELECT project FROM headings WHERE uid = ?1", [h], |r| r.get(0)).optional()?;
+                if let Some(p) = project {
+                    t.project = Some(p);
+                    t.heading = Some(h.clone());
+                    t.area = None;
+                    leave_inbox(t);
+                }
+            }
+        }
+        Ok(())
+    }
+
+    pub fn set_title(&self, uid: &str, title: &str) -> Result<()> {
+        self.edit(&[uid.to_string()], |t| t.title = title.to_string())
+    }
+
+    pub fn set_notes(&self, uid: &str, notes: &str) -> Result<()> {
+        self.edit(&[uid.to_string()], |t| t.notes = notes.to_string())
+    }
+
+    pub fn schedule(&mut self, uids: &[String], choice: Option<When>, today: NaiveDate) -> Result<()> {
+        self.transaction(|s| {
+            let top = s.min_order("today_order")? - 1.0;
+            let n = uids.len() as f64;
+            let mut i = 0.0;
+            s.edit(uids, |t| {
+                let before = t.when(today);
+                t.schedule(choice.as_ref(), today);
+                let into_today = matches!(choice, Some(When::Today) | Some(When::Evening))
+                    && !matches!(before, Some(When::Today) | Some(When::Evening));
+                if into_today {
+                    t.today_order = top - n + i;
+                }
+                i += 1.0;
+            })
+        })
+    }
+
+    pub fn set_deadline(&self, uids: &[String], deadline: Option<NaiveDate>) -> Result<()> {
+        self.edit(uids, |t| t.deadline = deadline)
+    }
+
+    pub fn set_status(&mut self, uids: &[String], status: Status) -> Result<()> {
+        let now = now_millis();
+        self.transaction(|s| {
+            s.edit(uids, |t| {
+                t.status = status;
+                t.completed_at = if status == Status::Open { None } else { Some(now) };
+            })
+        })
+    }
+
+    pub fn move_to(&mut self, uids: &[String], destination: &Destination) -> Result<()> {
+        self.transaction(|s| {
+            for uid in uids {
+                if let Some(mut t) = s.task(uid)? {
+                    s.place(&mut t, destination)?;
+                    s.update(&t)?;
+                }
+            }
+            Ok(())
+        })
+    }
+
+    pub fn reorder(&self, uid: &str, order: f64, in_today: bool, evening: Option<bool>, heading: Option<Option<String>>) -> Result<()> {
+        self.edit(&[uid.to_string()], |t| {
+            if in_today { t.today_order = order } else { t.sort_order = order }
+            if let Some(e) = evening {
+                t.evening = e;
+            }
+            if let Some(h) = &heading {
+                t.heading = h.clone();
+            }
+        })
+    }
+
+    pub fn trash(&self, uids: &[String]) -> Result<()> {
+        let now = now_millis();
+        self.edit(uids, |t| t.trashed_at = Some(now))
+    }
+
+    pub fn restore(&self, uids: &[String]) -> Result<()> {
+        self.edit(uids, |t| t.trashed_at = None)
+    }
+
+    pub fn empty_trash(&self) -> Result<()> {
+        self.conn.execute("DELETE FROM tasks WHERE trashed_at IS NOT NULL", [])?;
+        self.conn.execute("DELETE FROM projects WHERE trashed_at IS NOT NULL", [])?;
+        Ok(())
+    }
+
+    pub fn duplicate(&mut self, uids: &[String]) -> Result<Vec<String>> {
+        self.transaction(|s| {
+            let mut copies = vec![];
+            for uid in uids {
+                let Some(mut t) = s.task(uid)? else { continue };
+                t.uid = new_uid();
+                t.sort_order += 0.001;
+                t.today_order += 0.001;
+                t.created_at = now_millis();
+                s.save(&t)?;
+                for item in s.checklist(uid)? {
+                    s.conn.execute(
+                        "INSERT INTO checklist (uid, task, title, done, sort_order) VALUES (?1, ?2, ?3, ?4, ?5)",
+                        params![new_uid(), t.uid, item.title, item.done, item.sort_order],
+                    )?;
+                }
+                s.conn.execute("INSERT INTO task_tags (task, tag) SELECT ?1, tag FROM task_tags WHERE task = ?2", params![t.uid, uid])?;
+                copies.push(t.uid);
+            }
+            Ok(copies)
+        })
+    }
+
+    pub fn delete_if_blank(&self, uid: &str) -> Result<bool> {
+        let n = self.conn.execute(
+            "DELETE FROM tasks WHERE uid = ?1 AND TRIM(title) = '' AND TRIM(notes) = '' AND uid NOT IN (SELECT task FROM checklist)",
+            [uid],
+        )?;
+        Ok(n > 0)
+    }
+
+    pub fn add_checklist_item(&self, task: &str, after: Option<&str>, title: &str) -> Result<String> {
+        let items = self.checklist(task)?;
+        let index = after.and_then(|a| items.iter().position(|i| i.uid == a));
+        let order = match index {
+            None => items.last().map_or(1.0, |i| i.sort_order + 1.0),
+            Some(i) if i == items.len() - 1 => items[i].sort_order + 1.0,
+            Some(i) => (items[i].sort_order + items[i + 1].sort_order) / 2.0,
+        };
+        let uid = new_uid();
+        self.conn.execute(
+            "INSERT INTO checklist (uid, task, title, done, sort_order) VALUES (?1, ?2, ?3, 0, ?4)",
+            params![uid, task, title, order],
+        )?;
+        Ok(uid)
+    }
+
+    pub fn set_checklist_title(&self, uid: &str, title: &str) -> Result<()> {
+        self.conn.execute("UPDATE checklist SET title = ?2 WHERE uid = ?1", params![uid, title])?;
+        Ok(())
+    }
+
+    pub fn set_checklist_done(&self, uid: &str, done: bool) -> Result<()> {
+        self.conn.execute("UPDATE checklist SET done = ?2 WHERE uid = ?1", params![uid, done])?;
+        Ok(())
+    }
+
+    pub fn move_checklist_item(&self, uid: &str, order: f64) -> Result<()> {
+        self.conn.execute("UPDATE checklist SET sort_order = ?2 WHERE uid = ?1", params![uid, order])?;
+        Ok(())
+    }
+
+    pub fn delete_checklist_item(&self, uid: &str) -> Result<()> {
+        self.conn.execute("DELETE FROM checklist WHERE uid = ?1", [uid])?;
+        Ok(())
+    }
+
+    fn tag_uid(&self, title: &str) -> Result<String> {
+        let title = title.trim();
+        if let Some(uid) = self.conn.query_row("SELECT uid FROM tags WHERE title = ?1", [title], |r| r.get(0)).optional()? {
+            return Ok(uid);
+        }
+        let max: Option<f64> = self.conn.query_row("SELECT MAX(sort_order) FROM tags", [], |r| r.get(0))?;
+        let uid = new_uid();
+        self.conn.execute(
+            "INSERT INTO tags (uid, title, sort_order) VALUES (?1, ?2, ?3)",
+            params![uid, title, max.unwrap_or(0.0) + 1.0],
+        )?;
+        Ok(uid)
+    }
+
+    fn set_tags_inner(&self, task: &str, titles: &[String]) -> Result<()> {
+        let mut wanted = vec![];
+        for title in titles.iter().filter(|t| !t.trim().is_empty()) {
+            wanted.push(self.tag_uid(title)?);
+        }
+        let current: Vec<String> = {
+            let mut stmt = self.conn.prepare("SELECT tag FROM task_tags WHERE task = ?1")?;
+            stmt.query_map([task], |r| r.get(0))?.collect::<Result<_>>()?
+        };
+        for tag in current.iter().filter(|t| !wanted.contains(t)) {
+            self.conn.execute("DELETE FROM task_tags WHERE task = ?1 AND tag = ?2", params![task, tag])?;
+        }
+        for tag in wanted.iter().filter(|t| !current.contains(t)) {
+            self.conn.execute("INSERT OR IGNORE INTO task_tags (task, tag) VALUES (?1, ?2)", params![task, tag])?;
+        }
+        Ok(())
+    }
+
+    pub fn set_tags(&mut self, task: &str, titles: &[String]) -> Result<()> {
+        self.transaction(|s| s.set_tags_inner(task, titles))
+    }
+
+    pub fn rename_tag(&self, uid: &str, title: &str) -> Result<()> {
+        let title = title.trim();
+        let taken: Option<String> = self
+            .conn
+            .query_row("SELECT uid FROM tags WHERE title = ?1 AND uid != ?2", params![title, uid], |r| r.get(0))
+            .optional()?;
+        if title.is_empty() || taken.is_some() {
+            return Ok(());
+        }
+        self.conn.execute("UPDATE tags SET title = ?2 WHERE uid = ?1", params![uid, title])?;
+        Ok(())
+    }
+
+    pub fn delete_tag(&self, uid: &str) -> Result<()> {
+        self.conn.execute("DELETE FROM tags WHERE uid = ?1", [uid])?;
+        Ok(())
+    }
+
+    pub fn add_heading(&mut self, project: &str, title: &str, after: Option<&str>) -> Result<String> {
+        let existing: Vec<Heading> = self.headings()?.into_iter().filter(|h| h.project == project).collect();
+        let index = after.and_then(|a| existing.iter().position(|h| h.uid == a));
+        let order = match index {
+            _ if existing.is_empty() => 1.0,
+            None => existing.last().map_or(1.0, |h| h.sort_order + 1.0),
+            Some(i) if i == existing.len() - 1 => existing[i].sort_order + 1.0,
+            Some(i) => (existing[i].sort_order + existing[i + 1].sort_order) / 2.0,
+        };
+        let uid = new_uid();
+        self.conn.execute(
+            "INSERT INTO headings (uid, project, title, sort_order) VALUES (?1, ?2, ?3, ?4)",
+            params![uid, project, title, order],
+        )?;
+        Ok(uid)
+    }
+
+    pub fn rename_heading(&self, uid: &str, title: &str) -> Result<()> {
+        self.conn.execute("UPDATE headings SET title = ?2 WHERE uid = ?1", params![uid, title])?;
+        Ok(())
+    }
+
+    pub fn move_heading(&self, uid: &str, order: f64) -> Result<()> {
+        self.conn.execute("UPDATE headings SET sort_order = ?2 WHERE uid = ?1", params![uid, order])?;
+        Ok(())
+    }
+
+    pub fn delete_heading(&self, uid: &str) -> Result<()> {
+        self.conn.execute("DELETE FROM headings WHERE uid = ?1", [uid])?;
+        Ok(())
+    }
+
+    pub fn add_project(&self, area: Option<&str>, title: &str) -> Result<String> {
+        let max: Option<f64> = self.conn.query_row("SELECT MAX(sort_order) FROM projects", [], |r| r.get(0))?;
+        let uid = new_uid();
+        self.conn.execute(
+            "INSERT INTO projects (uid, title, area, sort_order, created_at) VALUES (?1, ?2, ?3, ?4, ?5)",
+            params![uid, title, area, max.unwrap_or(0.0) + 1.0, now_millis()],
+        )?;
+        Ok(uid)
+    }
+
+    pub fn set_project_title(&self, uid: &str, title: &str) -> Result<()> {
+        self.conn.execute("UPDATE projects SET title = ?2 WHERE uid = ?1", params![uid, title])?;
+        Ok(())
+    }
+
+    pub fn set_project_notes(&self, uid: &str, notes: &str) -> Result<()> {
+        self.conn.execute("UPDATE projects SET notes = ?2 WHERE uid = ?1", params![uid, notes])?;
+        Ok(())
+    }
+
+    pub fn move_project(&self, uid: &str, area: Option<&str>, order: Option<f64>) -> Result<()> {
+        self.conn.execute("UPDATE projects SET area = ?2 WHERE uid = ?1", params![uid, area])?;
+        if let Some(o) = order {
+            self.conn.execute("UPDATE projects SET sort_order = ?2 WHERE uid = ?1", params![uid, o])?;
+        }
+        Ok(())
+    }
+
+    pub fn schedule_project(&self, uid: &str, choice: Option<When>, today: NaiveDate) -> Result<()> {
+        let (start, date) = match choice {
+            Some(When::Someday) => (Start::Someday, None),
+            Some(When::On { date }) if date > today => (Start::Anytime, Some(date)),
+            Some(_) => (Start::Anytime, Some(today)),
+            None => (Start::Anytime, None),
+        };
+        self.conn.execute(
+            "UPDATE projects SET start = ?2, start_date = ?3 WHERE uid = ?1",
+            params![uid, start.as_str(), date],
+        )?;
+        Ok(())
+    }
+
+    pub fn set_project_deadline(&self, uid: &str, deadline: Option<NaiveDate>) -> Result<()> {
+        self.conn.execute("UPDATE projects SET deadline = ?2 WHERE uid = ?1", params![uid, deadline])?;
+        Ok(())
+    }
+
+    pub fn complete_project(&mut self, uid: &str, status: Status) -> Result<()> {
+        let now = now_millis();
+        self.transaction(|s| {
+            if status == Status::Open {
+                s.conn.execute("UPDATE projects SET status = 'OPEN', completed_at = NULL WHERE uid = ?1", [uid])?;
+                return Ok(());
+            }
+            let open = s.tasks_where("project = ?1 AND status = 'OPEN'", [uid])?;
+            s.edit(&open.into_iter().map(|t| t.uid).collect::<Vec<_>>(), |t| {
+                t.status = status;
+                t.completed_at = Some(now);
+            })?;
+            s.conn.execute(
+                "UPDATE projects SET status = ?2, completed_at = ?3 WHERE uid = ?1",
+                params![uid, status.as_str(), now],
+            )?;
+            Ok(())
+        })
+    }
+
+    pub fn trash_project(&mut self, uid: &str) -> Result<()> {
+        let now = now_millis();
+        self.transaction(|s| {
+            s.conn.execute("UPDATE tasks SET trashed_at = ?2 WHERE project = ?1 AND trashed_at IS NULL", params![uid, now])?;
+            s.conn.execute("UPDATE projects SET trashed_at = ?2 WHERE uid = ?1", params![uid, now])?;
+            Ok(())
+        })
+    }
+
+    pub fn restore_project(&mut self, uid: &str) -> Result<()> {
+        self.transaction(|s| {
+            if let Some(p) = s.project(uid)? {
+                if let Some(at) = p.trashed_at {
+                    s.conn.execute("UPDATE tasks SET trashed_at = NULL WHERE project = ?1 AND trashed_at = ?2", params![uid, at])?;
+                }
+                s.conn.execute("UPDATE projects SET trashed_at = NULL WHERE uid = ?1", [uid])?;
+            }
+            Ok(())
+        })
+    }
+
+    pub fn add_area(&self, title: &str) -> Result<String> {
+        let max: Option<f64> = self.conn.query_row("SELECT MAX(sort_order) FROM areas", [], |r| r.get(0))?;
+        let uid = new_uid();
+        self.conn.execute(
+            "INSERT INTO areas (uid, title, sort_order) VALUES (?1, ?2, ?3)",
+            params![uid, title, max.unwrap_or(0.0) + 1.0],
+        )?;
+        Ok(uid)
+    }
+
+    pub fn rename_area(&self, uid: &str, title: &str) -> Result<()> {
+        self.conn.execute("UPDATE areas SET title = ?2 WHERE uid = ?1", params![uid, title])?;
+        Ok(())
+    }
+
+    pub fn move_area(&self, uid: &str, order: f64) -> Result<()> {
+        self.conn.execute("UPDATE areas SET sort_order = ?2 WHERE uid = ?1", params![uid, order])?;
+        Ok(())
+    }
+
+    pub fn set_area_collapsed(&self, uid: &str, collapsed: bool) -> Result<()> {
+        self.conn.execute("UPDATE areas SET collapsed = ?2 WHERE uid = ?1", params![uid, collapsed])?;
+        Ok(())
+    }
+
+    pub fn delete_area(&mut self, uid: &str) -> Result<()> {
+        let now = now_millis();
+        self.transaction(|s| {
+            s.conn.execute("UPDATE tasks SET trashed_at = ?2 WHERE area = ?1 AND trashed_at IS NULL", params![uid, now])?;
+            s.conn.execute(
+                "UPDATE tasks SET trashed_at = ?2 WHERE project IN (SELECT uid FROM projects WHERE area = ?1) AND trashed_at IS NULL",
+                params![uid, now],
+            )?;
+            s.conn.execute("UPDATE projects SET trashed_at = ?2, area = NULL WHERE area = ?1", params![uid, now])?;
+            s.conn.execute("DELETE FROM areas WHERE uid = ?1", [uid])?;
+            Ok(())
+        })
+    }
+
+    pub fn setting(&self, key: &str) -> Result<Option<String>> {
+        self.conn.query_row("SELECT value FROM settings WHERE key = ?1", [key], |r| r.get(0)).optional()
+    }
+
+    pub fn set_setting(&self, key: &str, value: &str) -> Result<()> {
+        self.conn.execute("INSERT OR REPLACE INTO settings (key, value) VALUES (?1, ?2)", params![key, value])?;
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn day(s: &str) -> NaiveDate {
+        s.parse().unwrap()
+    }
+
+    #[test]
+    fn scheduling_for_today_puts_it_on_top() {
+        let mut s = Store::in_memory().unwrap();
+        let today = day("2025-01-02");
+        let a = s.add_task(NewTask { title: "A".into(), when: Some(When::Today), ..Default::default() }, today).unwrap();
+        let b = s.add_task(NewTask { title: "B".into(), ..Default::default() }, today).unwrap();
+        s.schedule(&[b.clone()], Some(When::Today), today).unwrap();
+        let a = s.task(&a).unwrap().unwrap();
+        let b = s.task(&b).unwrap().unwrap();
+        assert!(b.today_order < a.today_order);
+        assert_eq!(b.start, Start::Anytime);
+    }
+
+    #[test]
+    fn tags_are_shared_by_name() {
+        let mut s = Store::in_memory().unwrap();
+        let today = day("2025-01-02");
+        let a = s.add_task(NewTask { title: "A".into(), tags: vec!["Errand".into()], ..Default::default() }, today).unwrap();
+        let b = s.add_task(NewTask { title: "B".into(), tags: vec!["errand ".into()], ..Default::default() }, today).unwrap();
+        assert_eq!(s.tags().unwrap().len(), 1);
+        assert_eq!(s.task_tags(&b).unwrap(), vec!["Errand".to_string()]);
+        s.set_tags(&a, &[]).unwrap();
+        assert!(s.task_tags(&a).unwrap().is_empty());
+    }
+
+    #[test]
+    fn a_trashed_project_comes_back_with_its_to_dos() {
+        let mut s = Store::in_memory().unwrap();
+        let today = day("2025-01-02");
+        let p = s.add_project(None, "Move").unwrap();
+        let earlier = s
+            .add_task(NewTask { title: "Old".into(), destination: Some(Destination::Project(p.clone())), ..Default::default() }, today)
+            .unwrap();
+        s.trash(&[earlier.clone()]).unwrap();
+        s.conn.execute("UPDATE tasks SET trashed_at = trashed_at - 1000", []).unwrap();
+        let t = s
+            .add_task(NewTask { title: "Pack".into(), destination: Some(Destination::Project(p.clone())), ..Default::default() }, today)
+            .unwrap();
+        s.trash_project(&p).unwrap();
+        s.restore_project(&p).unwrap();
+        assert!(s.task(&t).unwrap().unwrap().trashed_at.is_none());
+        assert!(s.task(&earlier).unwrap().unwrap().trashed_at.is_some());
+    }
+}

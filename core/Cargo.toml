@@ -1,0 +1,11 @@
+[package]
+name = "rydd-core"
+version = "0.1.0"
+edition = "2024"
+license = "GPL-3.0-or-later"
+
+[dependencies]
+chrono = { version = "0.4.39", features = ["serde"] }
+rusqlite = { version = "0.33.0", features = ["bundled", "chrono"] }
+serde = { version = "1.0.218", features = ["derive"] }
+uuid = { version = "1.14.0", features = ["v4"] }
