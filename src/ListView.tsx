@@ -1,0 +1,400 @@
+import { createEffect, createSignal, For, JSX, Match, on, Show, Switch } from "solid-js";
+import { api, Destination, Header, Item, NewTask, Project, Section, TaskRow } from "./api";
+import { addDays, capital, formatMonth, formatMonthYear, formatWeekday, parseDay, todayString } from "./format";
+import { t, Key } from "./i18n";
+import {
+  AnytimeIcon,
+  AreaIcon,
+  HeadingIcon,
+  InboxIcon,
+  LogbookIcon,
+  MoonIcon,
+  PlusIcon,
+  ProjectIcon,
+  SomedayIcon,
+  TodayIcon,
+  TrashIcon,
+  UpcomingIcon,
+} from "./icons";
+import {
+  editing,
+  items,
+  keep,
+  reload,
+  sections,
+  selection,
+  setEditing,
+  setSelection,
+  setShowLater,
+  setShowLogged,
+  setView,
+  sidebar,
+  view,
+} from "./state";
+import TaskRowView from "./TaskRow";
+import TaskEditor from "./TaskEditor";
+
+const builtIn: Record<string, { key: Key; icon: (p: { size?: number }) => JSX.Element; empty: Key }> = {
+  inbox: { key: "inbox", icon: InboxIcon, empty: "emptyInbox" },
+  today: { key: "today", icon: TodayIcon, empty: "emptyToday" },
+  upcoming: { key: "upcoming", icon: UpcomingIcon, empty: "emptyUpcoming" },
+  anytime: { key: "anytime", icon: AnytimeIcon, empty: "emptyAnytime" },
+  someday: { key: "someday", icon: SomedayIcon, empty: "emptySomeday" },
+  logbook: { key: "logbook", icon: LogbookIcon, empty: "emptyLogbook" },
+  trash: { key: "trash", icon: TrashIcon, empty: "emptyTrash" },
+};
+
+export function toggleTask(row: TaskRow) {
+  const next = row.status === "OPEN" ? "COMPLETED" : "OPEN";
+  if (next !== "OPEN") keep([row.uid]);
+  api.setStatus([row.uid], next);
+}
+
+export function sectionOf(uid: string): Section | undefined {
+  return sections().find((s) => s.items.some((i) => i.uid === uid));
+}
+
+export function newTaskHere(after?: string | null): NewTask {
+  const v = view();
+  const task: NewTask = { title: "" };
+  const dest = (d: Destination) => (task.destination = d);
+  switch (v.kind) {
+    case "inbox":
+      dest({ kind: "inbox" });
+      break;
+    case "today":
+      task.when = { kind: "today" };
+      break;
+    case "upcoming":
+      task.when = { kind: "on", date: addDays(todayString(), 1) };
+      break;
+    case "anytime":
+      dest({ kind: "nowhere" });
+      break;
+    case "someday":
+      task.when = { kind: "someday" };
+      break;
+    case "project":
+      dest({ kind: "project", uid: v.uid });
+      break;
+    case "area":
+      dest({ kind: "area", uid: v.uid });
+      break;
+    default:
+      dest({ kind: "inbox" });
+  }
+  task.inToday = v.kind === "today";
+  const anchor = after ? sectionOf(after) : undefined;
+  if (after && anchor) {
+    const list = anchor.items;
+    const i = list.findIndex((x) => x.uid === after);
+    const row = list[i];
+    const next = list[i + 1];
+    if (row.type === "task") {
+      task.order = next && next.type === "task" ? (row.order + next.order) / 2 : row.order + 1;
+      if (v.kind === "project" && row.heading) dest({ kind: "heading", uid: row.heading });
+      if (v.kind === "today" && row.evening) task.when = { kind: "evening" };
+    }
+  } else {
+    const first = items().find((i): i is TaskRow => i.type === "task");
+    if (first) task.order = first.order - 1;
+  }
+  return task;
+}
+
+export async function addTaskHere(after?: string | null) {
+  const v = view().kind;
+  if (v === "logbook" || v === "trash") setView({ kind: "inbox" });
+  const uid = await api.addTask(newTaskHere(after ?? selection().slice(-1)[0]));
+  setSelection([uid]);
+  setEditing(uid);
+}
+
+function select(uid: string, e: MouseEvent) {
+  if (editing() && editing() !== uid) setEditing(null);
+  const current = selection();
+  if (e.metaKey) {
+    setSelection(current.includes(uid) ? current.filter((u) => u !== uid) : [...current, uid]);
+  } else if (e.shiftKey && current.length) {
+    const all = items().map((i) => i.uid);
+    const from = all.indexOf(current[0]);
+    const to = all.indexOf(uid);
+    setSelection(all.slice(Math.min(from, to), Math.max(from, to) + 1));
+  } else {
+    setSelection([uid]);
+  }
+}
+
+function SectionHeader(props: { header: Header }) {
+  const h = props.header;
+  return (
+    <Switch>
+      <Match when={h.kind === "evening"}>
+        <div class="section-title evening">
+          <MoonIcon size={14} />
+          {t("thisEvening")}
+        </div>
+      </Match>
+      <Match when={h.kind === "day" && h}>
+        {(d) => {
+          const tomorrow = d().date === addDays(todayString(), 1);
+          return (
+            <div class="day-title">
+              <span class="day-number">{parseDay(d().date).getDate()}</span>
+              <span>{tomorrow ? t("tomorrow") : capital(formatWeekday(d().date))}</span>
+            </div>
+          );
+        }}
+      </Match>
+      <Match when={h.kind === "restOfMonth" && h}>
+        {(d) => <div class="day-title">{t("restOf", formatMonth(d().date))}</div>}
+      </Match>
+      <Match when={h.kind === "month" && h}>{(d) => <div class="day-title">{formatMonth(d().date)}</div>}</Match>
+      <Match when={h.kind === "year" && h}>{(d) => <div class="day-title">{d().year}</div>}</Match>
+      <Match when={h.kind === "loggedDay" && h}>
+        {(d) => <div class="section-title">{d().date === todayString() ? t("today") : t("yesterday")}</div>}
+      </Match>
+      <Match when={h.kind === "loggedMonth" && h}>
+        {(d) => <div class="section-title">{formatMonthYear(d().date)}</div>}
+      </Match>
+      <Match when={h.kind === "project" && h}>
+        {(p) => (
+          <div class="section-title link" onClick={() => setView({ kind: "project", uid: p().uid })}>
+            <ProjectIcon progress={p().progress} size={14} />
+            {p().title || t("newProject")}
+          </div>
+        )}
+      </Match>
+      <Match when={h.kind === "area" && h}>
+        {(a) => (
+          <div class="section-title link" onClick={() => setView({ kind: "area", uid: a().uid })}>
+            <AreaIcon size={15} />
+            {a().title || t("newArea")}
+          </div>
+        )}
+      </Match>
+      <Match when={h.kind === "heading" && h}>{(hd) => <HeadingTitle uid={hd().uid} title={hd().title} />}</Match>
+      <Match when={h.kind === "later" && h}>
+        {(l) => (
+          <button class="show-more" onClick={() => (setShowLater(!l().open), reload())}>
+            {l().open ? t("hideLater") : t("showLater", l().count)}
+          </button>
+        )}
+      </Match>
+      <Match when={h.kind === "logged" && h}>
+        {(l) => (
+          <button class="show-more" onClick={() => (setShowLogged(!l().open), reload())}>
+            {l().open ? t("hideLogged") : t("showLogged", l().count)}
+          </button>
+        )}
+      </Match>
+    </Switch>
+  );
+}
+
+function HeadingTitle(props: { uid: string; title: string }) {
+  let input!: HTMLInputElement;
+  const [value, setValue] = createSignal(props.title);
+  createEffect(on(() => props.title, (v) => setValue(v)));
+  const save = () => {
+    if (value() !== props.title) api.renameHeading(props.uid, value());
+  };
+  return (
+    <div class="heading-title">
+      <input
+        ref={input}
+        value={value()}
+        placeholder={t("newHeading")}
+        onInput={(e) => setValue(e.currentTarget.value)}
+        onBlur={save}
+        onKeyDown={(e) => {
+          if (e.key === "Enter" || e.key === "Escape") input.blur();
+        }}
+      />
+    </div>
+  );
+}
+
+function ProjectRowView(props: { item: Extract<Item, { type: "project" }> }) {
+  return (
+    <div class="row-content project-row" onDblClick={() => setView({ kind: "project", uid: props.item.uid })}>
+      <ProjectIcon progress={props.item.progress} size={16} color={props.item.status === "OPEN" ? undefined : "var(--text-3)"} />
+      <span class="row-title" classList={{ untitled: !props.item.title }}>
+        {props.item.title || t("newProject")}
+      </span>
+    </div>
+  );
+}
+
+function ListTitle(props: { project: Project | null; areaTitle: string | null }) {
+  const v = () => view();
+  const info = () => builtIn[v().kind];
+  const [title, setTitle] = createSignal("");
+  const [notes, setNotes] = createSignal("");
+  createEffect(() => {
+    setTitle(props.project?.title ?? props.areaTitle ?? "");
+    setNotes(props.project?.notes ?? "");
+  });
+  const saveTitle = () => {
+    const cur = v();
+    if (cur.kind === "project" && title() !== props.project?.title) api.projectTitle(cur.uid, title());
+    if (cur.kind === "area" && title() !== props.areaTitle) api.renameArea(cur.uid, title());
+  };
+  const progress = () => {
+    const p = props.project;
+    if (!p) return 0;
+    const side = sidebar();
+    const all = [...(side?.projects ?? []), ...(side?.areas.flatMap((a) => a.projects) ?? [])];
+    return all.find((x) => x.uid === p.uid)?.progress ?? 0;
+  };
+  let notesEl!: HTMLTextAreaElement;
+  const grow = () => {
+    notesEl.style.height = "auto";
+    notesEl.style.height = notesEl.scrollHeight + "px";
+  };
+  createEffect(() => {
+    notes();
+    if (notesEl) queueMicrotask(grow);
+  });
+  return (
+    <header class="list-header">
+      <Show
+        when={v().kind === "project" || v().kind === "area"}
+        fallback={
+          <h1 class={`list-title ${v().kind}`}>
+            {info()?.icon({ size: 26 })}
+            <span>{info() ? t(info()!.key) : ""}</span>
+          </h1>
+        }
+      >
+        <h1 class="list-title">
+          <Show when={v().kind === "project"} fallback={<AreaIcon size={26} />}>
+            <ProjectIcon progress={progress()} size={24} color="var(--accent)" />
+          </Show>
+          <input
+            class="title-input"
+            value={title()}
+            placeholder={v().kind === "project" ? t("newProject") : t("newArea")}
+            onInput={(e) => setTitle(e.currentTarget.value)}
+            onBlur={saveTitle}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" || e.key === "Escape") e.currentTarget.blur();
+            }}
+          />
+        </h1>
+        <Show when={v().kind === "project"}>
+          <textarea
+            ref={notesEl}
+            class="list-notes"
+            rows={1}
+            value={notes()}
+            placeholder={t("notes")}
+            onInput={(e) => {
+              setNotes(e.currentTarget.value);
+              grow();
+            }}
+            onBlur={() => {
+              const cur = v();
+              if (cur.kind === "project" && notes() !== props.project?.notes) api.projectNotes(cur.uid, notes());
+            }}
+          />
+        </Show>
+      </Show>
+    </header>
+  );
+}
+
+export default function ListView() {
+  const [project, setProject] = createSignal<Project | null>(null);
+  const [areaTitle, setAreaTitle] = createSignal<string | null>(null);
+
+  createEffect(() => {
+    const v = view();
+    sidebar();
+    if (v.kind === "project") api.project(v.uid).then(setProject);
+    else setProject(null);
+    if (v.kind === "area") api.area(v.uid).then((a) => setAreaTitle(a?.title ?? ""));
+    else setAreaTitle(null);
+  });
+
+  const empty = () => sections().every((s) => s.items.length === 0 && (!s.header || s.header.kind === "day"));
+  const info = () => builtIn[view().kind];
+
+  return (
+    <div class="list-pane">
+      <div class="list-scroll" onMouseDown={(e) => e.target === e.currentTarget && (setSelection([]), setEditing(null))}>
+        <ListTitle project={project()} areaTitle={areaTitle()} />
+        <For each={sections()}>
+          {(section) => (
+            <section class="section" classList={{ "has-header": !!section.header, [section.header?.kind ?? ""]: !!section.header }}>
+              <Show when={section.header}>{(h) => <SectionHeader header={h()} />}</Show>
+              <For each={section.items}>
+                {(item) => (
+                  <Show
+                    when={item.type === "task" && editing() === item.uid}
+                    fallback={
+                      <div
+                        class="row"
+                        data-uid={item.uid}
+                        classList={{ selected: selection().includes(item.uid) }}
+                        onMouseDown={(e) => select(item.uid, e)}
+                        onDblClick={() => item.type === "task" && setEditing(item.uid)}
+                      >
+                        <Show when={item.type === "task" && item} fallback={<ProjectRowView item={item as any} />}>
+                          {(row) => (
+                            <TaskRowView
+                              row={row() as TaskRow}
+                              view={view()}
+                              selected={selection().includes(item.uid)}
+                              onToggle={() => toggleTask(row() as TaskRow)}
+                            />
+                          )}
+                        </Show>
+                      </div>
+                    }
+                  >
+                    <TaskEditor uid={item.uid} />
+                  </Show>
+                )}
+              </For>
+            </section>
+          )}
+        </For>
+        <Show when={empty() && info()}>
+          <div class="empty">
+            {info()!.icon({ size: 72 })}
+            <p>{t(info()!.empty)}</p>
+          </div>
+        </Show>
+        <div class="list-end" onMouseDown={() => (setSelection([]), setEditing(null))} />
+      </div>
+      <Toolbar />
+    </div>
+  );
+}
+
+function Toolbar() {
+  const v = () => view();
+  return (
+    <footer class="toolbar">
+      <button title={t("newTodo")} onClick={() => addTaskHere()}>
+        <PlusIcon size={17} />
+      </button>
+      <Show when={v().kind === "project"}>
+        <button
+          title={t("newHeading")}
+          onClick={async () => {
+            const cur = v();
+            if (cur.kind === "project") await api.addHeading(cur.uid, "", null);
+            requestAnimationFrame(() => {
+              const inputs = document.querySelectorAll<HTMLInputElement>(".heading-title input");
+              inputs[inputs.length - 1]?.focus();
+            });
+          }}
+        >
+          <HeadingIcon size={17} />
+        </button>
+      </Show>
+    </footer>
+  );
+}

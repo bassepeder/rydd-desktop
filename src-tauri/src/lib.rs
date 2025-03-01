@@ -1,3 +1,8 @@
+mod commands;
+
+use commands::*;
+use std::sync::Mutex;
+use tauri::Manager;
 use tauri::plugin::Builder as PluginBuilder;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -9,7 +14,58 @@ pub fn run() {
                 .js_init_script(format!("window.__RYDD_LOCALE__ = {};", serde_json::to_string(&locale).unwrap()))
                 .build(),
         )
+        .setup(|app| {
+            let dir = app.path().app_data_dir()?;
+            std::fs::create_dir_all(&dir)?;
+            let store = rydd_core::Store::open(&dir.join("rydd.db"))?;
+            app.manage(Db(Mutex::new(store)));
+            Ok(())
+        })
+        .invoke_handler(tauri::generate_handler![
+            sidebar,
+            list,
+            detail,
+            project,
+            area,
+            all_tags,
+            add_task,
+            set_title,
+            set_notes,
+            schedule,
+            set_deadline,
+            set_status,
+            move_tasks,
+            reorder,
+            trash,
+            restore,
+            empty_trash,
+            duplicate,
+            delete_if_blank,
+            add_item,
+            item_title,
+            item_done,
+            move_item,
+            delete_item,
+            set_tags,
+            add_heading,
+            rename_heading,
+            delete_heading,
+            add_project,
+            project_title,
+            project_notes,
+            schedule_project,
+            project_deadline,
+            complete_project,
+            trash_project,
+            restore_project,
+            move_project,
+            add_area,
+            rename_area,
+            delete_area,
+            move_area,
+            setting,
+            set_setting,
+        ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
 }
-

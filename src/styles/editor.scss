@@ -1,0 +1,76 @@
+.card {
+  margin: 10px -14px 14px;
+  padding: 10px 14px 10px;
+  background: var(--card);
+  border-radius: 8px;
+  box-shadow: var(--card-shadow);
+  animation: card-open 0.2s ease-out;
+  transform-origin: top center;
+}
+
+@keyframes card-open {
+  from {
+    opacity: 0;
+    transform: scale(0.985) translateY(-2px);
+  }
+}
+
+.card-title {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+
+  input {
+    flex: 1;
+    font-size: 14px;
+    line-height: 20px;
+  }
+}
+
+.card-title input::placeholder,
+.card-notes::placeholder,
+.checklist-item input::placeholder,
+.tag-field input::placeholder {
+  color: var(--text-3);
+}
+
+.card-notes {
+  display: block;
+  width: calc(100% - 24px);
+  margin: 6px 0 0 24px;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--text);
+  overflow: hidden;
+  min-height: 19px;
+}
+
+.card-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 12px;
+  min-height: 24px;
+}
+
+.card-badges {
+  display: flex;
+  gap: 6px;
+  margin-left: 18px;
+}
+
+.badge-button,
+.card-badges .badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+  padding: 2px 8px;
+  border-radius: 5px;
+  background: var(--field);
+  color: var(--text);
+}
+
+.card-badges .badge.due {
+  color: var(--red);
+}

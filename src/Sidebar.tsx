@@ -1,22 +1,69 @@
-import { For, JSX } from "solid-js";
+import { For, JSX, Show } from "solid-js";
+import { api, SidebarProject, View } from "./api";
 import { t, Key } from "./i18n";
-import { AnytimeIcon, InboxIcon, LogbookIcon, PlusIcon, SomedayIcon, TodayIcon, TrashIcon, UpcomingIcon } from "./icons";
+import {
+  AnytimeIcon,
+  AreaIcon,
+  InboxIcon,
+  LogbookIcon,
+  PlusIcon,
+  ProjectIcon,
+  SomedayIcon,
+  TodayIcon,
+  TrashIcon,
+  UpcomingIcon,
+} from "./icons";
+import { sameView, setView, sidebar, view } from "./state";
 
-const lists: { key: Key; icon: (p: { size?: number }) => JSX.Element }[][] = [
-  [{ key: "inbox", icon: InboxIcon }],
+type Builtin = { kind: View["kind"]; key: Key; icon: (p: { size?: number }) => JSX.Element };
+
+const lists: Builtin[][] = [
+  [{ kind: "inbox", key: "inbox", icon: InboxIcon }],
   [
-    { key: "today", icon: TodayIcon },
-    { key: "upcoming", icon: UpcomingIcon },
-    { key: "anytime", icon: AnytimeIcon },
-    { key: "someday", icon: SomedayIcon },
+    { kind: "today", key: "today", icon: TodayIcon },
+    { kind: "upcoming", key: "upcoming", icon: UpcomingIcon },
+    { kind: "anytime", key: "anytime", icon: AnytimeIcon },
+    { kind: "someday", key: "someday", icon: SomedayIcon },
   ],
   [
-    { key: "logbook", icon: LogbookIcon },
-    { key: "trash", icon: TrashIcon },
+    { kind: "logbook", key: "logbook", icon: LogbookIcon },
+    { kind: "trash", key: "trash", icon: TrashIcon },
   ],
 ];
 
-export default function Sidebar(props: { selected: string; onSelect: (key: string) => void }) {
+export async function newProject(area: string | null = null) {
+  const uid = await api.addProject(area, "");
+  setView({ kind: "project", uid });
+  requestAnimationFrame(() => document.querySelector<HTMLInputElement>(".list-header .title-input")?.focus());
+}
+
+export async function newArea() {
+  const uid = await api.addArea("");
+  setView({ kind: "area", uid });
+  requestAnimationFrame(() => document.querySelector<HTMLInputElement>(".list-header .title-input")?.focus());
+}
+
+function ProjectItem(props: { project: SidebarProject }) {
+  const v: View = { kind: "project", uid: props.project.uid };
+  return (
+    <div
+      class="sidebar-item project"
+      classList={{ selected: sameView(view(), v), later: props.project.someday }}
+      data-drop={`project:${props.project.uid}`}
+      onMouseDown={() => setView(v)}
+    >
+      <ProjectIcon progress={props.project.progress} size={16} />
+      <span class="label">{props.project.title || t("newProject")}</span>
+    </div>
+  );
+}
+
+export default function Sidebar() {
+  const count = (kind: View["kind"]) => {
+    const s = sidebar();
+    if (!s) return 0;
+    return kind === "inbox" ? s.inbox : kind === "today" ? s.today : 0;
+  };
   return (
     <nav class="sidebar">
       <div class="sidebar-scroll">
@@ -27,20 +74,48 @@ export default function Sidebar(props: { selected: string; onSelect: (key: strin
                 {(item) => (
                   <div
                     class="sidebar-item"
-                    classList={{ selected: props.selected === item.key }}
-                    onMouseDown={() => props.onSelect(item.key)}
+                    classList={{ selected: view().kind === item.kind }}
+                    data-drop={item.kind}
+                    onMouseDown={() => setView({ kind: item.kind } as View)}
                   >
                     {item.icon({})}
                     <span class="label">{t(item.key)}</span>
+                    <Show when={item.kind === "today" && (sidebar()?.due ?? 0) > 0}>
+                      <span class="badge">{sidebar()!.due}</span>
+                    </Show>
+                    <Show when={count(item.kind) > 0}>
+                      <span class="count">{count(item.kind)}</span>
+                    </Show>
                   </div>
                 )}
               </For>
             </div>
           )}
         </For>
+        <Show when={sidebar()?.projects.length}>
+          <div class="sidebar-group">
+            <For each={sidebar()!.projects}>{(p) => <ProjectItem project={p} />}</For>
+          </div>
+        </Show>
+        <For each={sidebar()?.areas ?? []}>
+          {(area) => (
+            <div class="sidebar-group">
+              <div
+                class="sidebar-item area"
+                classList={{ selected: sameView(view(), { kind: "area", uid: area.uid }) }}
+                data-drop={`area:${area.uid}`}
+                onMouseDown={() => setView({ kind: "area", uid: area.uid })}
+              >
+                <AreaIcon size={17} />
+                <span class="label">{area.title || t("newArea")}</span>
+              </div>
+              <For each={area.projects}>{(p) => <ProjectItem project={p} />}</For>
+            </div>
+          )}
+        </For>
       </div>
       <div class="sidebar-footer">
-        <button>
+        <button onClick={() => newProject()}>
           <PlusIcon size={14} />
           {t("newList")}
         </button>

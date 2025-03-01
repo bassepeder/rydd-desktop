@@ -1,0 +1,127 @@
+import { createSignal, onCleanup, onMount, Show } from "solid-js";
+import { api, TaskDetail } from "./api";
+import { deadlineText, shortDay, todayString } from "./format";
+import { t } from "./i18n";
+import { FlagIcon, MoonIcon, TodayIcon, SomedayIcon, CalendarIcon } from "./icons";
+import { keep, setEditing } from "./state";
+import { Checkbox } from "./TaskRow";
+
+export default function TaskEditor(props: { uid: string }) {
+  const [detail, setDetail] = createSignal<TaskDetail | null>(null);
+  const [title, setTitle] = createSignal("");
+  const [notes, setNotes] = createSignal("");
+  let titleEl!: HTMLInputElement;
+  let notesEl!: HTMLTextAreaElement;
+  let saved = { title: "", notes: "" };
+
+  const load = async () => {
+    const d = await api.detail(props.uid);
+    if (!d) return;
+    setDetail(d);
+    return d;
+  };
+
+  onMount(async () => {
+    const d = await load();
+    if (!d) return;
+    saved = { title: d.task.title, notes: d.task.notes };
+    setTitle(d.task.title);
+    setNotes(d.task.notes);
+    queueMicrotask(() => {
+      grow();
+      titleEl.focus();
+      titleEl.setSelectionRange(titleEl.value.length, titleEl.value.length);
+    });
+  });
+
+  const save = () => {
+    if (title() !== saved.title) api.setTitle(props.uid, title());
+    if (notes() !== saved.notes) api.setNotes(props.uid, notes());
+    saved = { title: title(), notes: notes() };
+  };
+
+  onCleanup(() => {
+    save();
+    if (!title().trim() && !notes().trim() && !detail()?.checklist.length) api.deleteIfBlank(props.uid);
+  });
+
+  const grow = () => {
+    notesEl.style.height = "auto";
+    notesEl.style.height = notesEl.scrollHeight + "px";
+  };
+
+  const close = () => setEditing(null);
+  const task = () => detail()?.task;
+  const today = todayString();
+
+  return (
+    <div class="card" data-uid={props.uid} onMouseDown={(e) => e.stopPropagation()}>
+      <div class="card-title">
+        <Checkbox
+          status={task()?.status ?? "OPEN"}
+          onToggle={() => {
+            const next = task()?.status === "OPEN" ? "COMPLETED" : "OPEN";
+            if (next !== "OPEN") keep([props.uid]);
+            api.setStatus([props.uid], next).then(load);
+          }}
+        />
+        <input
+          ref={titleEl}
+          value={title()}
+          placeholder={t("newTodo")}
+          onInput={(e) => setTitle(e.currentTarget.value)}
+          onBlur={save}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" || e.key === "Escape") {
+              e.preventDefault();
+              close();
+            }
+          }}
+        />
+      </div>
+      <textarea
+        ref={notesEl}
+        class="card-notes"
+        rows={1}
+        value={notes()}
+        placeholder={t("notes")}
+        onInput={(e) => {
+          setNotes(e.currentTarget.value);
+          grow();
+        }}
+        onBlur={save}
+        onKeyDown={(e) => {
+          if (e.key === "Escape") close();
+        }}
+      />
+      <div class="card-footer">
+        <div class="card-badges">
+          <Show when={task()}>
+            {(tk) => (
+              <>
+                <Show when={tk().start === "SOMEDAY"}>
+                  <span class="badge">
+                    <SomedayIcon size={13} />
+                    {t("someday")}
+                  </span>
+                </Show>
+                <Show when={tk().start !== "SOMEDAY" && tk().startDate}>
+                  <span class="badge">
+                    {tk().startDate! <= today ? tk().evening ? <MoonIcon size={13} /> : <TodayIcon size={13} /> : <CalendarIcon size={13} />}
+                    {tk().startDate! <= today ? (tk().evening ? t("thisEvening") : t("today")) : shortDay(tk().startDate!)}
+                  </span>
+                </Show>
+                <Show when={tk().deadline}>
+                  <span class="badge" classList={{ due: tk().deadline! <= today }}>
+                    <FlagIcon size={12} />
+                    {t("deadlineOn", deadlineText(tk().deadline!))}
+                  </span>
+                </Show>
+              </>
+            )}
+          </Show>
+        </div>
+      </div>
+    </div>
+  );
+}

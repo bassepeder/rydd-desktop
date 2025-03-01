@@ -104,7 +104,7 @@ export function ProjectIcon(p: P & { progress: number; color?: string }) {
   const large = angle > Math.PI ? 1 : 0;
   return svg(
     size,
-    <g color={p.color ?? "currentColor"} opacity={p.color ? 1 : 0.55}>
+    <g style={{ color: p.color ?? "currentColor", opacity: p.color ? 1 : 0.55 }}>
       <circle cx="10" cy="10" r="7.6" fill="none" stroke="currentColor" stroke-width="1.5" />
       {p.progress > 0 && <path d={`M10 10V${10 - r}A${r} ${r} 0 ${large} 1 ${x} ${y}z`} fill="currentColor" />}
     </g>,

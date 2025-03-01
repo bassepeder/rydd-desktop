@@ -7,6 +7,33 @@ const en = {
   logbook: "Logbook",
   trash: "Trash",
   newList: "New List",
+  newTodo: "New To-Do",
+  newProject: "New Project",
+  newArea: "New Area",
+  newHeading: "New Heading",
+  notes: "Notes",
+  thisEvening: "This Evening",
+  tomorrow: "Tomorrow",
+  yesterday: "Yesterday",
+  restOf: "Rest of %1",
+  daysLeft: "%1 days left",
+  daysAgo: "%1 days ago",
+  deadlineOn: "Deadline: %1",
+  showLater: "Show %1 later to-dos",
+  hideLater: "Hide later to-dos",
+  showLogged: "Show %1 logged to-dos",
+  hideLogged: "Hide logged to-dos",
+  emptyInbox: "Nothing to sort out.",
+  emptyToday: "Nothing planned for today.",
+  emptyUpcoming: "Nothing scheduled ahead.",
+  emptyAnytime: "Nothing here.",
+  emptySomeday: "No someday plans.",
+  emptyLogbook: "Finished to-dos end up here.",
+  emptyTrash: "The Trash is empty.",
+  tags: "Tags",
+  addTag: "Add a tag",
+  checklist: "Checklist",
+  checklistItem: "Checklist item",
 };
 
 const nb: typeof en = {
@@ -18,12 +45,39 @@ const nb: typeof en = {
   logbook: "Loggbok",
   trash: "Papirkurv",
   newList: "Ny liste",
+  newTodo: "Nytt gjøremål",
+  newProject: "Nytt prosjekt",
+  newArea: "Nytt område",
+  newHeading: "Ny overskrift",
+  notes: "Notater",
+  thisEvening: "I kveld",
+  tomorrow: "I morgen",
+  yesterday: "I går",
+  restOf: "Resten av %1",
+  daysLeft: "%1 dager igjen",
+  daysAgo: "%1 dager siden",
+  deadlineOn: "Frist: %1",
+  showLater: "Vis %1 senere gjøremål",
+  hideLater: "Skjul senere gjøremål",
+  showLogged: "Vis %1 fullførte gjøremål",
+  hideLogged: "Skjul fullførte",
+  emptyInbox: "Ingenting å rydde i.",
+  emptyToday: "Ingenting planlagt i dag.",
+  emptyUpcoming: "Ingenting planlagt fremover.",
+  emptyAnytime: "Ingenting her.",
+  emptySomeday: "Ingenting lagt til side.",
+  emptyLogbook: "Det du gjør ferdig, havner her.",
+  emptyTrash: "Papirkurven er tom.",
+  tags: "Tagger",
+  addTag: "Legg til en tagg",
+  checklist: "Sjekkliste",
+  checklistItem: "Punkt",
 };
 
 export type Key = keyof typeof en;
 
 export const locale: string = (window as any).__RYDD_LOCALE__ || navigator.language || "en";
-const norwegian = /^(nb|nn|no)\b/i.test(locale);
+export const norwegian = /^(nb|nn|no)\b/i.test(locale);
 const strings = norwegian ? nb : en;
 
 export function t(key: Key, ...args: (string | number)[]): string {
