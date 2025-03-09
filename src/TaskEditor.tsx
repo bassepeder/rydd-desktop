@@ -2,14 +2,18 @@ import { createSignal, onCleanup, onMount, Show } from "solid-js";
 import { api, TaskDetail } from "./api";
 import { deadlineText, shortDay, todayString } from "./format";
 import { t } from "./i18n";
-import { FlagIcon, MoonIcon, TodayIcon, SomedayIcon, CalendarIcon } from "./icons";
+import { ChecklistIcon, FlagIcon, MoonIcon, TagIcon, TodayIcon, SomedayIcon, CalendarIcon } from "./icons";
 import { keep, setEditing } from "./state";
 import { Checkbox } from "./TaskRow";
+import Checklist from "./Checklist";
+import Tags from "./Tags";
 
 export default function TaskEditor(props: { uid: string }) {
   const [detail, setDetail] = createSignal<TaskDetail | null>(null);
   const [title, setTitle] = createSignal("");
   const [notes, setNotes] = createSignal("");
+  const [addingItem, setAddingItem] = createSignal(false);
+  const [editingTags, setEditingTags] = createSignal(false);
   let titleEl!: HTMLInputElement;
   let notesEl!: HTMLTextAreaElement;
   let saved = { title: "", notes: "" };
@@ -94,6 +98,16 @@ export default function TaskEditor(props: { uid: string }) {
           if (e.key === "Escape") close();
         }}
       />
+      <Show when={detail()}>
+        {(d) => (
+          <>
+            <Checklist task={props.uid} items={d().checklist} adding={addingItem()} onDone={() => setAddingItem(false)} reload={load} />
+            <Show when={d().tags.length || editingTags()}>
+              <Tags uid={props.uid} tags={d().tags} editing={editingTags()} onDone={() => setEditingTags(false)} reload={load} />
+            </Show>
+          </>
+        )}
+      </Show>
       <div class="card-footer">
         <div class="card-badges">
           <Show when={task()}>
@@ -119,6 +133,18 @@ export default function TaskEditor(props: { uid: string }) {
                 </Show>
               </>
             )}
+          </Show>
+        </div>
+        <div class="card-actions">
+          <Show when={!detail()?.tags.length}>
+            <button title={t("tags")} onClick={() => setEditingTags(true)}>
+              <TagIcon size={15} />
+            </button>
+          </Show>
+          <Show when={!detail()?.checklist.length}>
+            <button title={t("checklist")} onClick={() => setAddingItem(true)}>
+              <ChecklistIcon size={15} />
+            </button>
           </Show>
         </div>
       </div>

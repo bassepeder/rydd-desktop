@@ -45,6 +45,94 @@
   min-height: 19px;
 }
 
+.checklist {
+  margin: 8px 0 0 24px;
+
+  &:empty {
+    display: none;
+  }
+}
+
+.checklist-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 26px;
+  border-bottom: 0.5px solid var(--separator);
+
+  input {
+    flex: 1;
+    font-size: 13px;
+  }
+
+  &.done input {
+    color: var(--text-2);
+    text-decoration: line-through;
+    text-decoration-color: var(--text-3);
+  }
+}
+
+.check-circle {
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  border: 1.2px solid var(--text-3);
+  flex: none;
+}
+
+.checklist-item.done .check-circle {
+  background: var(--accent);
+  border-color: var(--accent);
+}
+
+.tags {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: 10px 0 0 24px;
+}
+
+.tag-pill.big {
+  font-size: 12px;
+  line-height: 19px;
+  padding: 0 9px;
+}
+
+.tag-field {
+  position: relative;
+
+  input {
+    font-size: 12.5px;
+    width: 120px;
+  }
+}
+
+.tag-suggestions {
+  position: absolute;
+  top: 22px;
+  left: -8px;
+  min-width: 160px;
+  padding: 4px;
+  background: var(--popover);
+  border-radius: 7px;
+  box-shadow: var(--popover-shadow);
+  z-index: 20;
+  -webkit-backdrop-filter: blur(20px);
+  backdrop-filter: blur(20px);
+}
+
+.tag-suggestion {
+  padding: 3px 8px;
+  border-radius: 4px;
+  font-size: 13px;
+
+  &:hover {
+    background: var(--accent);
+    color: #fff;
+  }
+}
+
 .card-footer {
   display: flex;
   align-items: center;
@@ -73,4 +161,23 @@
 
 .card-badges .badge.due {
   color: var(--red);
+}
+
+.card-actions {
+  display: flex;
+  gap: 4px;
+  color: var(--text-2);
+
+  button {
+    width: 26px;
+    height: 24px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 5px;
+
+    &:active {
+      background: var(--hover);
+    }
+  }
 }
