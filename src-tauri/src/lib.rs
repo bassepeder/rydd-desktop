@@ -8,7 +8,9 @@ use tauri::plugin::Builder as PluginBuilder;
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let locale = sys_locale::get_locale().unwrap_or_else(|| "en".into());
+    let parser = rydd_core::dates::DateParser::new(&locale);
     tauri::Builder::default()
+        .manage(parser)
         .plugin(
             PluginBuilder::<tauri::Wry>::new("locale")
                 .js_init_script(format!("window.__RYDD_LOCALE__ = {};", serde_json::to_string(&locale).unwrap()))
@@ -63,6 +65,7 @@ pub fn run() {
             rename_area,
             delete_area,
             move_area,
+            parse_dates,
             setting,
             set_setting,
         ])

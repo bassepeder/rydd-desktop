@@ -1,4 +1,5 @@
 use chrono::NaiveDate;
+use rydd_core::dates::{DateParser, Suggestion};
 use rydd_core::lists::{self, Extra, Section, Sidebar, View};
 use rydd_core::model::{Area, Destination, Project, Status, When};
 use rydd_core::store::{NewTask, TaskDetail};
@@ -249,6 +250,11 @@ pub fn delete_area(app: AppHandle, db: State<Db>, uid: String) -> Res<()> {
 #[tauri::command]
 pub fn move_area(app: AppHandle, db: State<Db>, uid: String, order: f64) -> Res<()> {
     write(&app, &db, |s| s.move_area(&uid, order))
+}
+
+#[tauri::command]
+pub fn parse_dates(parser: State<DateParser>, text: String) -> Vec<Suggestion> {
+    parser.suggest(&text, today())
 }
 
 #[tauri::command]
