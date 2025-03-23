@@ -34,6 +34,10 @@ const en = {
   addTag: "Add a tag",
   checklist: "Checklist",
   checklistItem: "Checklist item",
+  when: "When",
+  deadline: "Deadline",
+  clear: "Clear",
+  noDates: "No dates match",
 };
 
 const nb: typeof en = {
@@ -72,6 +76,10 @@ const nb: typeof en = {
   addTag: "Legg til en tagg",
   checklist: "Sjekkliste",
   checklistItem: "Punkt",
+  when: "Når",
+  deadline: "Frist",
+  clear: "Fjern",
+  noDates: "Ingen datoer passer",
 };
 
 export type Key = keyof typeof en;

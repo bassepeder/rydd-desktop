@@ -1,12 +1,14 @@
-import { onMount } from "solid-js";
+import { onMount, Show } from "solid-js";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import Sidebar from "./Sidebar";
 import ListView from "./ListView";
+import WhenPicker, { picker } from "./WhenPicker";
 import { reload, setWindowFocused, windowFocused } from "./state";
 import "./styles/base.scss";
 import "./styles/sidebar.scss";
 import "./styles/list.scss";
 import "./styles/editor.scss";
+import "./styles/popover.scss";
 
 export default function App() {
   onMount(async () => {
@@ -24,6 +26,9 @@ export default function App() {
       <main>
         <ListView />
       </main>
+      <Show when={picker()}>
+        <WhenPicker />
+      </Show>
     </div>
   );
 }

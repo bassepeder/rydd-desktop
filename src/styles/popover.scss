@@ -1,0 +1,110 @@
+.popover {
+  position: fixed;
+  z-index: 50;
+  width: 236px;
+  padding: 8px;
+  box-sizing: border-box;
+  background: var(--popover);
+  border-radius: 10px;
+  box-shadow: var(--popover-shadow);
+  -webkit-backdrop-filter: blur(30px) saturate(1.6);
+  backdrop-filter: blur(30px) saturate(1.6);
+  animation: pop 0.14s ease-out;
+  transform-origin: top left;
+}
+
+@keyframes pop {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+}
+
+.popover-search {
+  display: block;
+  width: 100%;
+  box-sizing: border-box;
+  padding: 4px 8px;
+  margin-bottom: 6px;
+  border-radius: 6px;
+  background: var(--field);
+  font-size: 13px;
+  text-align: center;
+
+  &::placeholder {
+    color: var(--text-2);
+  }
+}
+
+.popover .option {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 4px 8px;
+  border-radius: 5px;
+  font-size: 13px;
+  text-align: left;
+
+  &:hover,
+  &.active {
+    background: var(--accent);
+    color: #fff;
+  }
+}
+
+.calendar {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 1px;
+  margin: 6px 0;
+
+  .weekday {
+    font-size: 10.5px;
+    color: var(--text-2);
+    text-align: center;
+    padding-bottom: 2px;
+  }
+
+  .day {
+    height: 26px;
+    border-radius: 5px;
+    font-size: 12.5px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-variant-numeric: tabular-nums;
+
+    &.first {
+      font-size: 10.5px;
+      font-weight: 600;
+      color: var(--accent);
+    }
+
+    &:not(:disabled):hover,
+    &.picked {
+      background: var(--accent);
+      color: #fff;
+    }
+
+    &.past {
+      color: var(--text-3);
+    }
+  }
+}
+
+.popover .clear {
+  display: block;
+  width: 100%;
+  margin-top: 6px;
+  padding: 4px;
+  border-radius: 6px;
+  background: var(--field);
+  font-size: 12.5px;
+}
+
+.popover .nothing {
+  color: var(--text-2);
+  font-size: 12.5px;
+  padding: 6px 8px;
+}

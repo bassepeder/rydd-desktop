@@ -7,6 +7,7 @@ import { keep, setEditing } from "./state";
 import { Checkbox } from "./TaskRow";
 import Checklist from "./Checklist";
 import Tags from "./Tags";
+import { openPicker } from "./WhenPicker";
 
 export default function TaskEditor(props: { uid: string }) {
   const [detail, setDetail] = createSignal<TaskDetail | null>(null);
@@ -114,19 +115,19 @@ export default function TaskEditor(props: { uid: string }) {
             {(tk) => (
               <>
                 <Show when={tk().start === "SOMEDAY"}>
-                  <span class="badge">
+                  <span class="badge" onClick={(e) => openPicker("when", [props.uid], e.currentTarget)}>
                     <SomedayIcon size={13} />
                     {t("someday")}
                   </span>
                 </Show>
                 <Show when={tk().start !== "SOMEDAY" && tk().startDate}>
-                  <span class="badge">
+                  <span class="badge" onClick={(e) => openPicker("when", [props.uid], e.currentTarget)}>
                     {tk().startDate! <= today ? tk().evening ? <MoonIcon size={13} /> : <TodayIcon size={13} /> : <CalendarIcon size={13} />}
                     {tk().startDate! <= today ? (tk().evening ? t("thisEvening") : t("today")) : shortDay(tk().startDate!)}
                   </span>
                 </Show>
                 <Show when={tk().deadline}>
-                  <span class="badge" classList={{ due: tk().deadline! <= today }}>
+                  <span class="badge" classList={{ due: tk().deadline! <= today }} onClick={(e) => openPicker("deadline", [props.uid], e.currentTarget)}>
                     <FlagIcon size={12} />
                     {t("deadlineOn", deadlineText(tk().deadline!))}
                   </span>
@@ -136,6 +137,11 @@ export default function TaskEditor(props: { uid: string }) {
           </Show>
         </div>
         <div class="card-actions">
+          <Show when={!task()?.startDate && task()?.start !== "SOMEDAY"}>
+            <button title={t("when")} onClick={(e) => openPicker("when", [props.uid], e.currentTarget)}>
+              <CalendarIcon size={15} />
+            </button>
+          </Show>
           <Show when={!detail()?.tags.length}>
             <button title={t("tags")} onClick={() => setEditingTags(true)}>
               <TagIcon size={15} />
@@ -144,6 +150,11 @@ export default function TaskEditor(props: { uid: string }) {
           <Show when={!detail()?.checklist.length}>
             <button title={t("checklist")} onClick={() => setAddingItem(true)}>
               <ChecklistIcon size={15} />
+            </button>
+          </Show>
+          <Show when={!task()?.deadline}>
+            <button title={t("deadline")} onClick={(e) => openPicker("deadline", [props.uid], e.currentTarget)}>
+              <FlagIcon size={15} />
             </button>
           </Show>
         </div>
