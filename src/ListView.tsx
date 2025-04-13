@@ -33,6 +33,7 @@ import {
 } from "./state";
 import TaskRowView from "./TaskRow";
 import TaskEditor from "./TaskEditor";
+import { startDrag } from "./drag";
 
 const builtIn: Record<string, { key: Key; icon: (p: { size?: number }) => JSX.Element; empty: Key }> = {
   inbox: { key: "inbox", icon: InboxIcon, empty: "emptyInbox" },
@@ -326,7 +327,7 @@ export default function ListView() {
         <ListTitle project={project()} areaTitle={areaTitle()} />
         <For each={sections()}>
           {(section) => (
-            <section class="section" classList={{ "has-header": !!section.header, [section.header?.kind ?? ""]: !!section.header }}>
+            <section class="section" data-key={section.key} classList={{ "has-header": !!section.header, [section.header?.kind ?? ""]: !!section.header }}>
               <Show when={section.header}>{(h) => <SectionHeader header={h()} />}</Show>
               <For each={section.items}>
                 {(item) => (
@@ -338,6 +339,7 @@ export default function ListView() {
                         data-uid={item.uid}
                         classList={{ selected: selection().includes(item.uid) }}
                         onMouseDown={(e) => select(item.uid, e)}
+                        onPointerDown={(e) => item.type === "task" && startDrag(e, item)}
                         onDblClick={() => item.type === "task" && setEditing(item.uid)}
                       >
                         <Show when={item.type === "task" && item} fallback={<ProjectRowView item={item as any} />}>

@@ -316,3 +316,42 @@
     }
   }
 }
+
+.list-scroll {
+  position: relative;
+}
+
+.drag-ghost {
+  position: fixed;
+  z-index: 100;
+  pointer-events: none;
+  background: var(--card);
+  border-radius: 6px;
+  box-shadow: var(--card-shadow);
+  opacity: 0.94;
+  margin: 0;
+}
+
+.row.dragging {
+  opacity: 0.35;
+}
+
+.drop-line {
+  position: absolute;
+  left: 40px;
+  right: 40px;
+  height: 2px;
+  border-radius: 1px;
+  background: var(--accent);
+  pointer-events: none;
+  display: none;
+}
+
+.sidebar-item.drop-target {
+  background: var(--accent);
+  color: #fff;
+
+  .count {
+    color: rgba(255, 255, 255, 0.8);
+  }
+}
