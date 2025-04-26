@@ -9,6 +9,7 @@ import {
   InboxIcon,
   LogbookIcon,
   MoonIcon,
+  MoreIcon,
   PlusIcon,
   ProjectIcon,
   SomedayIcon,
@@ -34,6 +35,7 @@ import {
 import TaskRowView from "./TaskRow";
 import TaskEditor from "./TaskEditor";
 import { startDrag } from "./drag";
+import { headingMenu, projectMenu, areaMenu, rowMenu } from "./menu";
 
 const builtIn: Record<string, { key: Key; icon: (p: { size?: number }) => JSX.Element; empty: Key }> = {
   inbox: { key: "inbox", icon: InboxIcon, empty: "emptyInbox" },
@@ -212,6 +214,9 @@ function HeadingTitle(props: { uid: string; title: string }) {
           if (e.key === "Enter" || e.key === "Escape") input.blur();
         }}
       />
+      <button class="more" onClick={() => headingMenu(props.uid)}>
+        <MoreIcon size={16} />
+      </button>
     </div>
   );
 }
@@ -282,6 +287,16 @@ function ListTitle(props: { project: Project | null; areaTitle: string | null })
               if (e.key === "Enter" || e.key === "Escape") e.currentTarget.blur();
             }}
           />
+          <button
+            class="more"
+            onClick={() => {
+              const cur = v();
+              if (cur.kind === "project") projectMenu(cur.uid);
+              if (cur.kind === "area") areaMenu(cur.uid);
+            }}
+          >
+            <MoreIcon size={18} />
+          </button>
         </h1>
         <Show when={v().kind === "project"}>
           <textarea
@@ -340,6 +355,7 @@ export default function ListView() {
                         classList={{ selected: selection().includes(item.uid) }}
                         onMouseDown={(e) => select(item.uid, e)}
                         onPointerDown={(e) => item.type === "task" && startDrag(e, item)}
+                        onContextMenu={() => rowMenu(item)}
                         onDblClick={() => item.type === "task" && setEditing(item.uid)}
                       >
                         <Show when={item.type === "task" && item} fallback={<ProjectRowView item={item as any} />}>
@@ -379,6 +395,11 @@ function Toolbar() {
   const v = () => view();
   return (
     <footer class="toolbar">
+      <Show when={v().kind === "trash"}>
+        <button class="text" onClick={() => api.emptyTrash()}>
+          {t("emptyTrashButton")}
+        </button>
+      </Show>
       <button title={t("newTodo")} onClick={() => addTaskHere()}>
         <PlusIcon size={17} />
       </button>

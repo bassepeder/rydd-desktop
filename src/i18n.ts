@@ -38,6 +38,19 @@ const en = {
   deadline: "Deadline",
   clear: "Clear",
   noDates: "No dates match",
+  moveTo: "Move To",
+  putBack: "Put Back",
+  markOpen: "Mark as Open",
+  complete: "Complete",
+  cancelTask: "Cancel",
+  duplicate: "Duplicate",
+  delete: "Delete",
+  completeProject: "Complete Project",
+  deleteProject: "Delete Project",
+  deleteArea: "Delete Area",
+  deleteHeading: "Delete Heading",
+  noArea: "No Area",
+  emptyTrashButton: "Empty Trash",
 };
 
 const nb: typeof en = {
@@ -80,6 +93,19 @@ const nb: typeof en = {
   deadline: "Frist",
   clear: "Fjern",
   noDates: "Ingen datoer passer",
+  moveTo: "Flytt til",
+  putBack: "Legg tilbake",
+  markOpen: "Merk som åpen",
+  complete: "Fullfør",
+  cancelTask: "Avlys",
+  duplicate: "Dupliser",
+  delete: "Slett",
+  completeProject: "Fullfør prosjektet",
+  deleteProject: "Slett prosjektet",
+  deleteArea: "Slett området",
+  deleteHeading: "Slett overskriften",
+  noArea: "Ikke noe område",
+  emptyTrashButton: "Tøm papirkurven",
 };
 
 export type Key = keyof typeof en;

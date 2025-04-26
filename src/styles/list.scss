@@ -355,3 +355,33 @@
     color: rgba(255, 255, 255, 0.8);
   }
 }
+
+.heading-title {
+  display: flex;
+  align-items: center;
+}
+
+.more {
+  color: var(--text-3);
+  width: 26px;
+  height: 22px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 5px;
+}
+
+.heading-title .more {
+  color: var(--accent);
+  opacity: 0.8;
+}
+
+.more:active {
+  background: var(--hover);
+}
+
+.toolbar button.text {
+  width: auto;
+  padding: 0 10px;
+  font-size: 13px;
+}

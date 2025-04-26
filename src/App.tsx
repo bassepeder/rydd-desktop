@@ -4,6 +4,7 @@ import Sidebar from "./Sidebar";
 import ListView from "./ListView";
 import WhenPicker, { picker } from "./WhenPicker";
 import { onKeyDown } from "./keyboard";
+import "./menu";
 import { reload, setWindowFocused, windowFocused } from "./state";
 import "./styles/base.scss";
 import "./styles/sidebar.scss";

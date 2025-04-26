@@ -14,6 +14,7 @@ import {
   UpcomingIcon,
 } from "./icons";
 import { sameView, setView, sidebar, view } from "./state";
+import { areaMenu, newListMenu, projectMenu } from "./menu";
 
 type Builtin = { kind: View["kind"]; key: Key; icon: (p: { size?: number }) => JSX.Element };
 
@@ -51,6 +52,7 @@ function ProjectItem(props: { project: SidebarProject }) {
       classList={{ selected: sameView(view(), v), later: props.project.someday }}
       data-drop={`project:${props.project.uid}`}
       onMouseDown={() => setView(v)}
+      onContextMenu={() => projectMenu(props.project.uid)}
     >
       <ProjectIcon progress={props.project.progress} size={16} />
       <span class="label">{props.project.title || t("newProject")}</span>
@@ -105,6 +107,7 @@ export default function Sidebar() {
                 classList={{ selected: sameView(view(), { kind: "area", uid: area.uid }) }}
                 data-drop={`area:${area.uid}`}
                 onMouseDown={() => setView({ kind: "area", uid: area.uid })}
+                onContextMenu={() => areaMenu(area.uid)}
               >
                 <AreaIcon size={17} />
                 <span class="label">{area.title || t("newArea")}</span>
@@ -115,7 +118,7 @@ export default function Sidebar() {
         </For>
       </div>
       <div class="sidebar-footer">
-        <button onClick={() => newProject()}>
+        <button onClick={() => newListMenu()}>
           <PlusIcon size={14} />
           {t("newList")}
         </button>

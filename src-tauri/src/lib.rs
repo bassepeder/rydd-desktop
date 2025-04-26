@@ -1,14 +1,16 @@
 mod commands;
+mod menu;
 
 use commands::*;
 use std::sync::Mutex;
-use tauri::Manager;
+use tauri::{Emitter, Manager};
 use tauri::plugin::Builder as PluginBuilder;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let locale = sys_locale::get_locale().unwrap_or_else(|| "en".into());
     let parser = rydd_core::dates::DateParser::new(&locale);
+    let norwegian = ["nb", "nn", "no"].iter().any(|l| locale.starts_with(l));
     tauri::Builder::default()
         .manage(parser)
         .plugin(
@@ -16,6 +18,10 @@ pub fn run() {
                 .js_init_script(format!("window.__RYDD_LOCALE__ = {};", serde_json::to_string(&locale).unwrap()))
                 .build(),
         )
+        .menu(move |app| menu::build(app, norwegian))
+        .on_menu_event(|app, event| {
+            let _ = app.emit("menu", event.id().0.as_str());
+        })
         .setup(|app| {
             let dir = app.path().app_data_dir()?;
             std::fs::create_dir_all(&dir)?;
