@@ -14,15 +14,22 @@ export type Picker = {
   project?: string;
   x: number;
   y: number;
+  onPick?: (when: When | null) => void;
 };
 
 export const [picker, setPicker] = createSignal<Picker | null>(null);
 
-export function openPicker(mode: Picker["mode"], uids: string[], anchor: Element | null, project?: string) {
+export function openPicker(
+  mode: Picker["mode"],
+  uids: string[],
+  anchor: Element | null,
+  project?: string,
+  onPick?: Picker["onPick"],
+) {
   const r = anchor?.getBoundingClientRect();
   const x = r ? r.left : window.innerWidth / 2 - 120;
   const y = r ? r.bottom + 6 : 120;
-  setPicker({ mode, uids, project, x, y });
+  setPicker({ mode, uids, project, x, y, onPick });
 }
 
 function firstDayOfWeek(): number {
@@ -31,7 +38,9 @@ function firstDayOfWeek(): number {
 }
 
 async function apply(p: Picker, value: When | null) {
-  if (p.mode === "deadline") {
+  if (p.onPick) {
+    p.onPick(value);
+  } else if (p.mode === "deadline") {
     const date = value && value.kind === "on" ? value.date : value ? todayString() : null;
     if (p.project) await api.projectDeadline(p.project, date);
     else await api.setDeadline(p.uids, date);

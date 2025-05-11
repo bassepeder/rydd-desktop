@@ -6,6 +6,11 @@ const host = process.env.TAURI_DEV_HOST;
 export default defineConfig({
   plugins: [solid()],
   clearScreen: false,
+  build: {
+    rollupOptions: {
+      input: { main: "index.html", quick: "quick.html" },
+    },
+  },
   server: {
     port: 1420,
     strictPort: true,

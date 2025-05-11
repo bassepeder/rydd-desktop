@@ -1,0 +1,82 @@
+html:not(.mac) body.quick {
+  background: var(--content);
+}
+
+.quick-panel {
+  padding: 14px 18px 10px;
+  display: flex;
+  flex-direction: column;
+}
+
+.quick-title {
+  font-size: 16px;
+  font-weight: 500;
+  line-height: 22px;
+}
+
+.quick-notes {
+  margin-top: 6px;
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--text);
+}
+
+.quick-title::placeholder,
+.quick-notes::placeholder,
+.quick-tag-input::placeholder {
+  color: var(--text-3);
+}
+
+.quick-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 4px;
+  align-items: center;
+}
+
+.quick-tag-input {
+  font-size: 12.5px;
+  width: 110px;
+}
+
+.quick-footer {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 8px;
+  color: var(--text-2);
+  height: 26px;
+}
+
+.quick-dest {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12.5px;
+}
+
+.quick-icon {
+  width: 28px;
+  height: 24px;
+  border-radius: 5px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.quick-icon:active,
+.quick-chip:active {
+  background: var(--hover);
+}
+
+.quick-chip {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+  padding: 2px 8px;
+  border-radius: 5px;
+  background: var(--field);
+  color: var(--text);
+}

@@ -1,5 +1,6 @@
 mod commands;
 mod menu;
+mod quick;
 
 use commands::*;
 use std::sync::Mutex;
@@ -22,6 +23,17 @@ pub fn run() {
         .on_menu_event(|app, event| {
             let _ = app.emit("menu", event.id().0.as_str());
         })
+        .plugin(
+            tauri_plugin_global_shortcut::Builder::new()
+                .with_shortcut("ctrl+space")
+                .expect("valid shortcut")
+                .with_handler(|app, _, event| {
+                    if event.state == tauri_plugin_global_shortcut::ShortcutState::Pressed {
+                        let _ = quick::toggle(app);
+                    }
+                })
+                .build(),
+        )
         .setup(|app| {
             let dir = app.path().app_data_dir()?;
             std::fs::create_dir_all(&dir)?;
@@ -72,6 +84,7 @@ pub fn run() {
             delete_area,
             move_area,
             parse_dates,
+            quick::close_quick,
             setting,
             set_setting,
         ])
