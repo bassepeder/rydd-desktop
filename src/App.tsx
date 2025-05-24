@@ -1,4 +1,5 @@
-import { onMount, Show } from "solid-js";
+import { createSignal, onMount, Show } from "solid-js";
+import { api } from "./api";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import Sidebar from "./Sidebar";
 import ListView from "./ListView";
@@ -13,7 +14,26 @@ import "./styles/editor.scss";
 import "./styles/popover.scss";
 
 export default function App() {
+  const [width, setWidth] = createSignal(240);
+
+  const resize = (e: PointerEvent) => {
+    const el = e.currentTarget as HTMLElement;
+    el.setPointerCapture(e.pointerId);
+    const startX = e.clientX;
+    const start = width();
+    const move = (ev: PointerEvent) => setWidth(Math.round(Math.min(360, Math.max(180, start + ev.clientX - startX))));
+    const up = () => {
+      el.removeEventListener("pointermove", move);
+      el.removeEventListener("pointerup", up);
+      api.setSetting("sidebarWidth", String(width()));
+    };
+    el.addEventListener("pointermove", move);
+    el.addEventListener("pointerup", up);
+  };
+
   onMount(async () => {
+    const saved = Number(await api.setting("sidebarWidth").catch(() => null));
+    if (saved) setWidth(saved);
     window.addEventListener("focus", () => setWindowFocused(true));
     window.addEventListener("blur", () => setWindowFocused(false));
     window.addEventListener("keydown", onKeyDown);
@@ -23,9 +43,10 @@ export default function App() {
   });
 
   return (
-    <div class="app" classList={{ inactive: !windowFocused() }}>
+    <div class="app" classList={{ inactive: !windowFocused() }} style={{ "--sidebar-width": `${width()}px` }}>
       <div class="drag" data-tauri-drag-region />
       <Sidebar />
+      <div class="resizer" onPointerDown={resize} />
       <main>
         <ListView />
       </main>

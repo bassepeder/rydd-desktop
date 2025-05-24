@@ -90,3 +90,11 @@
     }
   }
 }
+
+.resizer {
+  flex: none;
+  width: 7px;
+  margin: 0 -4px 0 -3px;
+  z-index: 6;
+  cursor: col-resize;
+}

@@ -6,6 +6,7 @@ use commands::*;
 use std::sync::Mutex;
 use tauri::{Emitter, Manager};
 use tauri::plugin::Builder as PluginBuilder;
+use tauri_plugin_window_state::StateFlags;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
@@ -32,6 +33,12 @@ pub fn run() {
                         let _ = quick::toggle(app);
                     }
                 })
+                .build(),
+        )
+        .plugin(
+            tauri_plugin_window_state::Builder::default()
+                .with_denylist(&["quick"])
+                .with_state_flags(StateFlags::all() & !StateFlags::VISIBLE)
                 .build(),
         )
         .setup(|app| {
