@@ -1,5 +1,5 @@
-import { createEffect, createSignal, For, JSX, Match, on, Show, Switch } from "solid-js";
-import { api, Destination, Header, Item, NewTask, Project, Section, TaskRow } from "./api";
+import { createEffect, createMemo, createSignal, For, JSX, Match, on, Show, Switch } from "solid-js";
+import { api, Destination, Header, NewTask, Project, ProjectRow, Section, TaskRow } from "./api";
 import { addDays, capital, formatMonth, formatMonthYear, formatWeekday, parseDay, todayString } from "./format";
 import { t, Key } from "./i18n";
 import {
@@ -221,7 +221,7 @@ function HeadingTitle(props: { uid: string; title: string }) {
   );
 }
 
-function ProjectRowView(props: { item: Extract<Item, { type: "project" }> }) {
+function ProjectRowView(props: { item: ProjectRow }) {
   return (
     <div class="row-content project-row" onDblClick={() => setView({ kind: "project", uid: props.item.uid })}>
       <ProjectIcon progress={props.item.progress} size={16} color={props.item.status === "OPEN" ? undefined : "var(--text-3)"} />
@@ -333,6 +333,11 @@ export default function ListView() {
     else setAreaTitle(null);
   });
 
+  // strings as keys, so rows and an open to-do stay put when the list reloads
+  const sectionKeys = createMemo(() => sections().map((s) => s.key));
+  const sectionByKey = createMemo(() => new Map(sections().map((s) => [s.key, s])));
+  const itemByUid = createMemo(() => new Map(items().map((i) => [i.uid, i])));
+
   const empty = () => sections().every((s) => s.items.length === 0 && (!s.header || s.header.kind === "day"));
   const info = () => builtIn[view().kind];
 
@@ -340,42 +345,52 @@ export default function ListView() {
     <div class="list-pane">
       <div class="list-scroll" onMouseDown={(e) => e.target === e.currentTarget && (setSelection([]), setEditing(null))}>
         <ListTitle project={project()} areaTitle={areaTitle()} />
-        <For each={sections()}>
-          {(section) => (
-            <section class="section" data-key={section.key} classList={{ "has-header": !!section.header, [section.header?.kind ?? ""]: !!section.header }}>
-              <Show when={section.header}>{(h) => <SectionHeader header={h()} />}</Show>
-              <For each={section.items}>
-                {(item) => (
-                  <Show
-                    when={item.type === "task" && editing() === item.uid}
-                    fallback={
-                      <div
-                        class="row"
-                        data-uid={item.uid}
-                        classList={{ selected: selection().includes(item.uid) }}
-                        onMouseDown={(e) => select(item.uid, e)}
-                        onPointerDown={(e) => item.type === "task" && startDrag(e, item)}
-                        onContextMenu={() => rowMenu(item)}
-                        onDblClick={() => item.type === "task" && setEditing(item.uid)}
-                      >
-                        <Show when={item.type === "task" && item} fallback={<ProjectRowView item={item as any} />}>
-                          {(row) => (
-                            <TaskRowView
-                              row={row() as TaskRow}
-                              view={view()}
-                              selected={selection().includes(item.uid)}
-                              onToggle={() => toggleTask(row() as TaskRow)}
-                            />
-                          )}
-                        </Show>
-                      </div>
-                    }
-                  >
-                    <TaskEditor uid={item.uid} />
-                  </Show>
-                )}
-              </For>
-            </section>
+        <For each={sectionKeys()}>
+          {(key) => (
+            <Show when={sectionByKey().get(key)}>
+              {(section) => (
+                <section
+                  class="section"
+                  data-key={key}
+                  classList={{ "has-header": !!section().header, [section().header?.kind ?? ""]: !!section().header }}
+                >
+                  <Show when={section().header}>{(h) => <SectionHeader header={h()} />}</Show>
+                  <For each={section().items.map((i) => i.uid)}>
+                    {(uid) => (
+                      <Show when={itemByUid().get(uid)}>
+                        {(item) => (
+                          <Show
+                            when={item().type === "task" && editing() === uid}
+                            fallback={
+                              <div
+                                class="row"
+                                data-uid={uid}
+                                classList={{ selected: selection().includes(uid) }}
+                                onMouseDown={(e) => select(uid, e)}
+                                onPointerDown={(e) => item().type === "task" && startDrag(e, item() as TaskRow)}
+                                onContextMenu={() => rowMenu(item())}
+                                onDblClick={() => item().type === "task" && setEditing(uid)}
+                              >
+                                <Show when={item().type === "task"} fallback={<ProjectRowView item={item() as ProjectRow} />}>
+                                  <TaskRowView
+                                    row={item() as TaskRow}
+                                    view={view()}
+                                    selected={selection().includes(uid)}
+                                    onToggle={() => toggleTask(item() as TaskRow)}
+                                  />
+                                </Show>
+                              </div>
+                            }
+                          >
+                            <TaskEditor uid={uid} />
+                          </Show>
+                        )}
+                      </Show>
+                    )}
+                  </For>
+                </section>
+              )}
+            </Show>
           )}
         </For>
         <Show when={empty() && info()}>
