@@ -10,6 +10,7 @@ export const [editing, setEditing] = createSignal<string | null>(null);
 export const [showLater, setShowLater] = createSignal(false);
 export const [showLogged, setShowLogged] = createSignal(false);
 export const [windowFocused, setWindowFocused] = createSignal(document.hasFocus());
+export const [tagFilter, setTagFilter] = createSignal<string | null>(null);
 
 // ticked off here, they stay until the list is left
 let kept: string[] = [];
@@ -40,6 +41,7 @@ export function setView(v: View) {
   kept = [];
   setShowLater(false);
   setShowLogged(false);
+  setTagFilter(null);
   setEditing(null);
   setSelection([]);
   setViewSignal(v);

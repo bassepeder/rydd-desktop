@@ -51,6 +51,7 @@ const en = {
   deleteHeading: "Delete Heading",
   noArea: "No Area",
   emptyTrashButton: "Empty Trash",
+  all: "All",
 };
 
 const nb: typeof en = {
@@ -106,6 +107,7 @@ const nb: typeof en = {
   deleteHeading: "Slett overskriften",
   noArea: "Ikke noe område",
   emptyTrashButton: "Tøm papirkurven",
+  all: "Alle",
 };
 
 export type Key = keyof typeof en;

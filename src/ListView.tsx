@@ -28,6 +28,9 @@ import {
   setSelection,
   setShowLater,
   setShowLogged,
+  setTagFilter,
+  tagFilter,
+  taskRows,
   setView,
   sidebar,
   view,
@@ -338,6 +341,13 @@ export default function ListView() {
   const sectionByKey = createMemo(() => new Map(sections().map((s) => [s.key, s])));
   const itemByUid = createMemo(() => new Map(items().map((i) => [i.uid, i])));
 
+  const tagsHere = createMemo(() => [...new Set(taskRows().flatMap((r) => r.tags))].sort((a, b) => a.localeCompare(b)));
+  const shown = (uid: string) => {
+    const tag = tagFilter();
+    const item = itemByUid().get(uid);
+    return !tag || !item || item.type !== "task" || item.tags.includes(tag);
+  };
+
   const empty = () => sections().every((s) => s.items.length === 0 && (!s.header || s.header.kind === "day"));
   const info = () => builtIn[view().kind];
 
@@ -345,6 +355,20 @@ export default function ListView() {
     <div class="list-pane">
       <div class="list-scroll" onMouseDown={(e) => e.target === e.currentTarget && (setSelection([]), setEditing(null))}>
         <ListTitle project={project()} areaTitle={areaTitle()} />
+        <Show when={tagsHere().length > 0}>
+          <div class="tag-filter">
+            <button classList={{ selected: !tagFilter() }} onClick={() => setTagFilter(null)}>
+              {t("all")}
+            </button>
+            <For each={tagsHere()}>
+              {(tag) => (
+                <button classList={{ selected: tagFilter() === tag }} onClick={() => setTagFilter(tagFilter() === tag ? null : tag)}>
+                  {tag}
+                </button>
+              )}
+            </For>
+          </div>
+        </Show>
         <For each={sectionKeys()}>
           {(key) => (
             <Show when={sectionByKey().get(key)}>
@@ -357,7 +381,7 @@ export default function ListView() {
                   <Show when={section().header}>{(h) => <SectionHeader header={h()} />}</Show>
                   <For each={section().items.map((i) => i.uid)}>
                     {(uid) => (
-                      <Show when={itemByUid().get(uid)}>
+                      <Show when={shown(uid) && itemByUid().get(uid)}>
                         {(item) => (
                           <Show
                             when={item().type === "task" && editing() === uid}
