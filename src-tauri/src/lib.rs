@@ -55,6 +55,7 @@ pub fn run() {
             project,
             area,
             all_tags,
+            search,
             add_task,
             set_title,
             set_notes,

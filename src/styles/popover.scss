@@ -108,3 +108,69 @@
   font-size: 12.5px;
   padding: 6px 8px;
 }
+
+.finder {
+  top: 70px;
+  left: calc(50% + var(--sidebar-width, 240px) / 2);
+  transform: translateX(-50%);
+  width: 400px;
+  animation: none;
+
+  .popover-search {
+    text-align: left;
+    font-size: 15px;
+    padding: 6px 10px;
+  }
+}
+
+.finder-results {
+  max-height: 360px;
+  overflow-y: auto;
+}
+
+.finder-group {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-2);
+  padding: 8px 8px 3px;
+}
+
+.finder .option {
+  gap: 8px;
+}
+
+.finder-label {
+  flex: none;
+  max-width: 230px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.finder-sub {
+  flex: 1;
+  min-width: 0;
+  text-align: right;
+  font-size: 11.5px;
+  color: var(--text-2);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.finder .option.active .finder-sub {
+  color: rgba(255, 255, 255, 0.8);
+}
+
+.finder-box {
+  width: 11px;
+  height: 11px;
+  border: 1.2px solid currentColor;
+  border-radius: 3px;
+  opacity: 0.5;
+  flex: none;
+
+  &.done {
+    background: currentColor;
+  }
+}

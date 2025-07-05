@@ -36,8 +36,8 @@ export async function reload() {
   setSelection((s) => s.filter((uid) => present.has(uid)));
 }
 
-export function setView(v: View) {
-  if (sameView(v, view())) return;
+export function setView(v: View): Promise<void> {
+  if (sameView(v, view())) return Promise.resolve();
   kept = [];
   setShowLater(false);
   setShowLogged(false);
@@ -45,7 +45,7 @@ export function setView(v: View) {
   setEditing(null);
   setSelection([]);
   setViewSignal(v);
-  reload();
+  return reload();
 }
 
 export function items(): Item[] {

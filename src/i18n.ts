@@ -52,6 +52,14 @@ const en = {
   noArea: "No Area",
   emptyTrashButton: "Empty Trash",
   all: "All",
+  quickFind: "Quick Find",
+  lists: "Lists",
+  projects: "Projects",
+  areas: "Areas",
+  todos: "To-Dos",
+  nothingFound: "Nothing found for “%1”",
+  move: "Move",
+  noProjectOrArea: "No Project or Area",
 };
 
 const nb: typeof en = {
@@ -108,6 +116,14 @@ const nb: typeof en = {
   noArea: "Ikke noe område",
   emptyTrashButton: "Tøm papirkurven",
   all: "Alle",
+  quickFind: "Hurtigsøk",
+  lists: "Lister",
+  projects: "Prosjekter",
+  areas: "Områder",
+  todos: "Gjøremål",
+  nothingFound: "Fant ingenting for «%1»",
+  move: "Flytt",
+  noProjectOrArea: "Ikke noe prosjekt eller område",
 };
 
 export type Key = keyof typeof en;

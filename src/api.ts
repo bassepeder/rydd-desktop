@@ -137,6 +137,7 @@ export const api = {
   project: (uid: string) => invoke<Project | null>("project", { uid }),
   area: (uid: string) => invoke<Area | null>("area", { uid }),
   allTags: () => invoke<string[]>("all_tags"),
+  search: (query: string) => invoke<Task[]>("search", { query }),
   addTask: (task: NewTask) => invoke<string>("add_task", { task }),
   setTitle: (uid: string, title: string) => invoke("set_title", { uid, title }),
   setNotes: (uid: string, notes: string) => invoke("set_notes", { uid, notes }),

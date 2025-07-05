@@ -1,10 +1,11 @@
 import { listen } from "@tauri-apps/api/event";
 import { Menu, MenuItem, PredefinedMenuItem, Submenu } from "@tauri-apps/api/menu";
 import { api, Item, TaskRow, View } from "./api";
-import { complete, duplicateSelected, newTodo, pickWhen, schedule, selectedTasks, trashSelected } from "./actions";
+import { complete, duplicateSelected, moveSelectedTo, newTodo, pickWhen, schedule, selectedTasks, trashSelected } from "./actions";
 import { t } from "./i18n";
 import { newArea, newProject } from "./Sidebar";
 import { openPicker } from "./WhenPicker";
+import { setFinder } from "./Finder";
 import { editing, selection, setEditing, setSelection, setView, sidebar, view } from "./state";
 
 const go: Record<string, View> = {
@@ -41,6 +42,8 @@ const actions: Record<string, () => unknown> = {
   someday: () => schedule({ kind: "someday" }),
   when: () => pickWhen("when"),
   deadline: () => pickWhen("deadline"),
+  move: moveSelectedTo,
+  find: () => setFinder({ mode: "find", text: "" }),
 };
 
 listen<string>("menu", (e) => {

@@ -1,7 +1,7 @@
 use chrono::NaiveDate;
 use rydd_core::dates::{DateParser, Suggestion};
 use rydd_core::lists::{self, Extra, Section, Sidebar, View};
-use rydd_core::model::{Area, Destination, Project, Status, When};
+use rydd_core::model::{Area, Destination, Project, Status, Task, When};
 use rydd_core::store::{NewTask, TaskDetail};
 use rydd_core::Store;
 use std::sync::Mutex;
@@ -61,6 +61,11 @@ pub fn project(db: State<Db>, uid: String) -> Res<Option<Project>> {
 #[tauri::command]
 pub fn area(db: State<Db>, uid: String) -> Res<Option<Area>> {
     Ok(db.0.lock().unwrap().areas().map_err(err)?.into_iter().find(|a| a.uid == uid))
+}
+
+#[tauri::command]
+pub fn search(db: State<Db>, query: String) -> Res<Vec<Task>> {
+    db.0.lock().unwrap().search(&query).map_err(err)
 }
 
 #[tauri::command]

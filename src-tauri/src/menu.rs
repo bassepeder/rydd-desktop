@@ -51,6 +51,8 @@ pub fn build(app: &AppHandle, norwegian: bool) -> tauri::Result<Menu<Wry>> {
             &PredefinedMenuItem::paste(app, Some(tr("Paste", "Lim inn")))?,
             &PredefinedMenuItem::select_all(app, Some(tr("Select All", "Merk alt")))?,
             &sep()?,
+            &item("find", tr("Quick Find", "Hurtigsøk"), Some("CmdOrCtrl+F"))?,
+            &sep()?,
             &item("duplicate", tr("Duplicate To-Do", "Dupliser gjøremål"), Some("CmdOrCtrl+D"))?,
             &item("delete", tr("Delete To-Do", "Slett gjøremål"), None)?,
         ],
@@ -70,6 +72,7 @@ pub fn build(app: &AppHandle, norwegian: bool) -> tauri::Result<Menu<Wry>> {
             &item("someday", tr("Start Someday", "Start en gang"), Some("CmdOrCtrl+O"))?,
             &item("when", tr("When…", "Når…"), Some("CmdOrCtrl+S"))?,
             &item("deadline", tr("Deadline…", "Frist…"), Some("CmdOrCtrl+Shift+D"))?,
+            &item("move", tr("Move…", "Flytt…"), Some("CmdOrCtrl+Shift+M"))?,
         ],
     )?;
 

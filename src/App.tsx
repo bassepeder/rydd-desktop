@@ -4,6 +4,7 @@ import { getCurrentWindow } from "@tauri-apps/api/window";
 import Sidebar from "./Sidebar";
 import ListView from "./ListView";
 import WhenPicker, { picker } from "./WhenPicker";
+import Finder, { finder } from "./Finder";
 import { onKeyDown } from "./keyboard";
 import "./menu";
 import { reload, setWindowFocused, windowFocused } from "./state";
@@ -52,6 +53,9 @@ export default function App() {
       </main>
       <Show when={picker()}>
         <WhenPicker />
+      </Show>
+      <Show when={finder()}>
+        <Finder />
       </Show>
     </div>
   );

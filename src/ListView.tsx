@@ -5,7 +5,10 @@ import { t, Key } from "./i18n";
 import {
   AnytimeIcon,
   AreaIcon,
+  ArrowIcon,
+  CalendarIcon,
   HeadingIcon,
+  SearchIcon,
   InboxIcon,
   LogbookIcon,
   MoonIcon,
@@ -39,6 +42,8 @@ import TaskRowView from "./TaskRow";
 import TaskEditor from "./TaskEditor";
 import { startDrag } from "./drag";
 import { headingMenu, projectMenu, areaMenu, rowMenu } from "./menu";
+import { moveSelectedTo, pickWhen, selectedTasks } from "./actions";
+import { setFinder } from "./Finder";
 
 const builtIn: Record<string, { key: Key; icon: (p: { size?: number }) => JSX.Element; empty: Key }> = {
   inbox: { key: "inbox", icon: InboxIcon, empty: "emptyInbox" },
@@ -457,6 +462,15 @@ function Toolbar() {
           <HeadingIcon size={17} />
         </button>
       </Show>
+      <button title={t("when")} disabled={!selectedTasks().length} onClick={() => pickWhen("when")}>
+        <CalendarIcon size={17} />
+      </button>
+      <button title={t("move")} disabled={!selectedTasks().length} onClick={moveSelectedTo}>
+        <ArrowIcon size={17} />
+      </button>
+      <button title={t("quickFind")} onClick={() => setFinder({ mode: "find", text: "" })}>
+        <SearchIcon size={17} />
+      </button>
     </footer>
   );
 }

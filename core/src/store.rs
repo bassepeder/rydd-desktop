@@ -243,6 +243,21 @@ impl Store {
         })
     }
 
+    // in Rust, since SQLite only lowercases ASCII and people type æøå
+    pub fn search(&self, query: &str) -> Result<Vec<Task>> {
+        let q = query.trim().to_lowercase();
+        if q.is_empty() {
+            return Ok(vec![]);
+        }
+        let mut found: Vec<Task> = self
+            .tasks_where("trashed_at IS NULL ORDER BY status != 'OPEN', sort_order", [])?
+            .into_iter()
+            .filter(|t| t.title.to_lowercase().contains(&q) || t.notes.to_lowercase().contains(&q))
+            .collect();
+        found.truncate(30);
+        Ok(found)
+    }
+
     pub fn logged(&self, project: Option<&str>, limit: u32) -> Result<Vec<Task>> {
         match project {
             Some(p) => self.tasks_where(
@@ -811,6 +826,17 @@ mod tests {
         let b = s.task(&b).unwrap().unwrap();
         assert!(b.today_order < a.today_order);
         assert_eq!(b.start, Start::Anytime);
+    }
+
+    #[test]
+    fn search_ignores_case_for_norwegian_letters_too() {
+        let mut s = Store::in_memory().unwrap();
+        let today = day("2025-07-03");
+        s.add_task(NewTask { title: "Ring Ærlig Øl".into(), ..Default::default() }, today).unwrap();
+        s.add_task(NewTask { title: "Milk".into(), notes: "the ØKOLOGISKE one".into(), ..Default::default() }, today).unwrap();
+        assert_eq!(s.search("ærlig").unwrap().len(), 1);
+        assert_eq!(s.search("økologiske").unwrap()[0].title, "Milk");
+        assert!(s.search(" ").unwrap().is_empty());
     }
 
     #[test]
