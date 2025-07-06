@@ -57,6 +57,8 @@ export default function Tags(props: { uid: string; tags: string[]; editing: bool
           <input
             ref={input}
             value={text()}
+            autocorrect="off"
+            spellcheck={false}
             placeholder={t("addTag")}
             onInput={(e) => setText(e.currentTarget.value)}
             onBlur={() => setTimeout(finish, 120)}

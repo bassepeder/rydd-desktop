@@ -101,6 +101,8 @@ function Quick() {
           <Show when={tagText() !== null}>
             <input
               class="quick-tag-input"
+              autocorrect="off"
+              spellcheck={false}
               placeholder={t("addTag")}
               value={tagText() ?? ""}
               ref={(el) => requestAnimationFrame(() => el.focus())}

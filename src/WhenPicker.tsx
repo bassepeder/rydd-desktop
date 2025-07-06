@@ -123,6 +123,9 @@ export default function WhenPicker() {
         <input
           ref={input}
           class="popover-search"
+          autocorrect="off"
+          autocapitalize="off"
+          spellcheck={false}
           placeholder={p().mode === "when" ? t("when") : t("deadline")}
           value={text()}
           onInput={(e) => search(e.currentTarget.value)}

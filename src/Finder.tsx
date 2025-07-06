@@ -162,6 +162,9 @@ export default function Finder() {
         <input
           ref={(el) => (input = el)}
           class="popover-search"
+          autocorrect="off"
+          autocapitalize="off"
+          spellcheck={false}
           placeholder={f().mode === "find" ? t("quickFind") : t("move")}
           value={text()}
           onInput={(e) => search(e.currentTarget.value)}
