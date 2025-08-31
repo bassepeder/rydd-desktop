@@ -13,6 +13,7 @@ import "./styles/popover.scss";
 import "./styles/quick.scss";
 
 if (navigator.userAgent.includes("Mac")) document.documentElement.classList.add("mac");
+invoke<string | null>("accent_color").then((rgb) => rgb && document.documentElement.style.setProperty("--accent-rgb", rgb));
 document.addEventListener("contextmenu", (e) => e.preventDefault());
 
 function whenLabel(w: When) {

@@ -1,4 +1,5 @@
 import { createSignal, onMount, Show } from "solid-js";
+import { invoke } from "@tauri-apps/api/core";
 import { api } from "./api";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import Sidebar from "./Sidebar";
@@ -13,6 +14,11 @@ import "./styles/sidebar.scss";
 import "./styles/list.scss";
 import "./styles/editor.scss";
 import "./styles/popover.scss";
+
+async function followAccent() {
+  const rgb = await invoke<string | null>("accent_color").catch(() => null);
+  if (rgb) document.documentElement.style.setProperty("--accent-rgb", rgb);
+}
 
 export default function App() {
   const [width, setWidth] = createSignal(240);
@@ -35,7 +41,11 @@ export default function App() {
   onMount(async () => {
     const saved = Number(await api.setting("sidebarWidth").catch(() => null));
     if (saved) setWidth(saved);
-    window.addEventListener("focus", () => setWindowFocused(true));
+    followAccent();
+    window.addEventListener("focus", () => {
+      setWindowFocused(true);
+      followAccent();
+    });
     window.addEventListener("blur", () => setWindowFocused(false));
     window.addEventListener("keydown", onKeyDown);
     await reload().catch(() => {});

@@ -23,3 +23,6 @@ rusqlite = "0.33.0"
 [target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies]
 tauri-plugin-global-shortcut = "2.2.0"
 tauri-plugin-window-state = "2.2.2"
+
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2-app-kit = { version = "0.3.1", default-features = false, features = ["std", "NSColor", "NSColorSpace", "objc2-core-foundation"] }

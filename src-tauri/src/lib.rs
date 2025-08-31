@@ -1,3 +1,4 @@
+mod accent;
 mod commands;
 mod menu;
 mod quick;
@@ -93,6 +94,7 @@ pub fn run() {
             move_area,
             parse_dates,
             quick::close_quick,
+            accent::accent_color,
             setting,
             set_setting,
         ])
