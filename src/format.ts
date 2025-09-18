@@ -48,8 +48,10 @@ export function shortDay(s: string): string {
 export function deadlineText(s: string): string {
   const today = todayString();
   const diff = Math.round((parseDay(s).getTime() - parseDay(today).getTime()) / 86400000);
+  if (diff === -1) return t("dayAgo");
   if (diff < 0) return t("daysAgo", -diff);
   if (diff === 0) return t("today");
+  if (diff === 1) return t("dayLeft");
   if (diff < 7) return t("daysLeft", diff);
   return dayMonth.format(parseDay(s));
 }

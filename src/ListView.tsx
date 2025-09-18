@@ -188,14 +188,14 @@ function SectionHeader(props: { header: Header }) {
       <Match when={h.kind === "later" && h}>
         {(l) => (
           <button class="show-more" onClick={() => (setShowLater(!l().open), reload())}>
-            {l().open ? t("hideLater") : t("showLater", l().count)}
+            {l().open ? t("hideLater") : t(l().count == 1 ? "showLaterOne" : "showLater", l().count)}
           </button>
         )}
       </Match>
       <Match when={h.kind === "logged" && h}>
         {(l) => (
           <button class="show-more" onClick={() => (setShowLogged(!l().open), reload())}>
-            {l().open ? t("hideLogged") : t("showLogged", l().count)}
+            {l().open ? t("hideLogged") : t(l().count == 1 ? "showLoggedOne" : "showLogged", l().count)}
           </button>
         )}
       </Match>
