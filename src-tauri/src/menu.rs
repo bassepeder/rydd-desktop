@@ -92,8 +92,10 @@ pub fn build(app: &AppHandle, norwegian: bool) -> tauri::Result<Menu<Wry>> {
         ],
     )?;
 
-    let window = Submenu::with_items(
+    // Tauri's ids, so macOS fills these in
+    let window = Submenu::with_id_and_items(
         app,
+        tauri::menu::WINDOW_SUBMENU_ID,
         tr("Window", "Vindu"),
         true,
         &[
@@ -102,13 +104,7 @@ pub fn build(app: &AppHandle, norwegian: bool) -> tauri::Result<Menu<Wry>> {
         ],
     )?;
 
-    let help = Submenu::with_items(app, tr("Help", "Hjelp"), true, &[])?;
-
-    #[cfg(target_os = "macos")]
-    {
-        window.set_as_windows_menu_for_nsapp()?;
-        help.set_as_help_menu_for_nsapp()?;
-    }
+    let help = Submenu::with_id_and_items(app, tauri::menu::HELP_SUBMENU_ID, tr("Help", "Hjelp"), true, &[])?;
 
     Menu::with_items(app, &[&app_menu, &file, &edit, &items, &view, &window, &help])
 }
