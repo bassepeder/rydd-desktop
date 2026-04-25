@@ -25,4 +25,5 @@ tauri-plugin-global-shortcut = "2.2.0"
 tauri-plugin-window-state = "2.2.2"
 
 [target.'cfg(target_os = "macos")'.dependencies]
-objc2-app-kit = { version = "0.3.1", default-features = false, features = ["std", "NSColor", "NSColorSpace", "objc2-core-foundation"] }
+objc2 = "0.6.4"
+objc2-app-kit = { version = "0.3.2", default-features = false, features = ["std", "NSApplication", "NSColor", "NSColorSpace", "NSResponder", "NSRunningApplication", "NSWorkspace", "libc", "objc2-core-foundation"] }

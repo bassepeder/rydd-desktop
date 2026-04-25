@@ -1,7 +1,8 @@
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicI32, Ordering};
 use tauri::{AppHandle, Emitter, Manager, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
 
 static WAS_ACTIVE: AtomicBool = AtomicBool::new(false);
+static BEFORE: AtomicI32 = AtomicI32::new(0);
 
 fn window(app: &AppHandle) -> tauri::Result<WebviewWindow> {
     if let Some(w) = app.get_webview_window("quick") {
@@ -43,6 +44,11 @@ pub fn toggle(app: &AppHandle) -> tauri::Result<()> {
     }
     let active = app.webview_windows().values().any(|w| w.is_focused().unwrap_or(false));
     WAS_ACTIVE.store(active, Ordering::SeqCst);
+    #[cfg(target_os = "macos")]
+    if !active {
+        let front = objc2_app_kit::NSWorkspace::sharedWorkspace().frontmostApplication();
+        BEFORE.store(front.map_or(0, |a| a.processIdentifier()), Ordering::SeqCst);
+    }
     w.center()?;
     w.show()?;
     w.set_focus()?;
@@ -56,9 +62,16 @@ pub fn close(app: &AppHandle, hand_back: bool) -> tauri::Result<()> {
         return Ok(());
     }
     w.hide()?;
+    // not app.hide(), that hides the main window too
     #[cfg(target_os = "macos")]
     if hand_back && !WAS_ACTIVE.load(Ordering::SeqCst) {
-        app.hide()?;
+        let pid = BEFORE.swap(0, Ordering::SeqCst);
+        let handle = app.clone();
+        app.run_on_main_thread(move || {
+            if !activate(pid) {
+                let _ = handle.hide();
+            }
+        })?;
     }
     #[cfg(not(target_os = "macos"))]
     let _ = hand_back;
@@ -68,4 +81,23 @@ pub fn close(app: &AppHandle, hand_back: bool) -> tauri::Result<()> {
 #[tauri::command]
 pub fn close_quick(app: AppHandle) -> Result<(), String> {
     close(&app, true).map_err(|e| e.to_string())
+}
+
+#[cfg(target_os = "macos")]
+#[allow(deprecated)]
+fn activate(pid: i32) -> bool {
+    use objc2_app_kit::{NSApplication, NSApplicationActivationOptions, NSRunningApplication};
+    let Some(mtm) = objc2::MainThreadMarker::new() else { return false };
+    let Some(other) = (pid > 0).then(|| NSRunningApplication::runningApplicationWithProcessIdentifier(pid)).flatten() else {
+        return false;
+    };
+    // since macOS 14 the app in front has to give way first
+    if objc2::available!(macos = 14.0) {
+        NSApplication::sharedApplication(mtm).yieldActivationToApplication(&other);
+        return other.activateFromApplication_options(
+            &NSRunningApplication::currentApplication(),
+            NSApplicationActivationOptions::empty(),
+        );
+    }
+    other.activateWithOptions(NSApplicationActivationOptions::empty())
 }
