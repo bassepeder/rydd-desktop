@@ -101,6 +101,8 @@ pub fn build(app: &AppHandle, norwegian: bool) -> tauri::Result<Menu<Wry>> {
         &[
             &PredefinedMenuItem::minimize(app, Some(tr("Minimize", "Minimer")))?,
             &PredefinedMenuItem::maximize(app, Some(tr("Zoom", "Zoom")))?,
+            &sep()?,
+            &PredefinedMenuItem::bring_all_to_front(app, Some(tr("Bring All to Front", "Legg alle fremst")))?,
         ],
     )?;
 

@@ -26,6 +26,7 @@ fn window(app: &AppHandle) -> tauri::Result<WebviewWindow> {
         state: Some(tauri::window::EffectState::Active),
         radius: Some(12.0),
         color: None,
+        ..Default::default()
     });
     let w = builder.build()?;
     let handle = app.clone();
