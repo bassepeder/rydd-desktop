@@ -20,6 +20,12 @@ async function followAccent() {
   if (rgb) document.documentElement.style.setProperty("--accent-rgb", rgb);
 }
 
+let glass = false;
+
+async function placeGlass(width: number) {
+  return invoke<string | null>("sidebar_glass", { width }).catch(() => null);
+}
+
 export default function App() {
   const [width, setWidth] = createSignal(240);
 
@@ -28,7 +34,11 @@ export default function App() {
     el.setPointerCapture(e.pointerId);
     const startX = e.clientX;
     const start = width();
-    const move = (ev: PointerEvent) => setWidth(Math.round(Math.min(360, Math.max(180, start + ev.clientX - startX))));
+    const move = (ev: PointerEvent) => {
+      const w = Math.round(Math.min(360, Math.max(180, start + ev.clientX - startX)));
+      setWidth(w);
+      if (glass) placeGlass(w);
+    };
     const up = () => {
       el.removeEventListener("pointermove", move);
       el.removeEventListener("pointerup", up);
@@ -39,8 +49,11 @@ export default function App() {
   };
 
   onMount(async () => {
-    const saved = Number(await api.setting("sidebarWidth").catch(() => null));
-    if (saved) setWidth(saved);
+    const saved = Number(await api.setting("sidebarWidth").catch(() => null)) || 240;
+    setWidth(saved);
+    const look = await placeGlass(saved);
+    glass = !!look;
+    document.documentElement.classList.toggle("floating", look == "floating");
     followAccent();
     window.addEventListener("focus", () => {
       setWindowFocused(true);

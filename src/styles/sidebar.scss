@@ -98,3 +98,32 @@
   z-index: 6;
   cursor: col-resize;
 }
+
+html.floating {
+  --glass-inset: 8px;
+  --glass-radius: 18px;
+
+  .sidebar {
+    overflow: hidden;
+    padding: var(--glass-inset) 0 var(--glass-inset) var(--glass-inset);
+    box-sizing: border-box;
+  }
+}
+
+/* the glass is a native view under the page */
+html.floating .sidebar::before {
+  content: "";
+  position: absolute;
+  inset: var(--glass-inset) 0 var(--glass-inset) var(--glass-inset);
+  border-radius: var(--glass-radius);
+  box-shadow: 0 0 0 30px var(--content);
+  pointer-events: none;
+}
+
+html.floating .sidebar-scroll {
+  padding-top: calc(var(--titlebar) - var(--glass-inset));
+}
+
+html.floating main {
+  box-shadow: none;
+}

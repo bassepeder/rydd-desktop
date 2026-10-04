@@ -1,5 +1,6 @@
 mod accent;
 mod commands;
+mod glass;
 mod menu;
 mod quick;
 
@@ -18,7 +19,11 @@ pub fn run() {
         .manage(parser)
         .plugin(
             PluginBuilder::<tauri::Wry>::new("locale")
-                .js_init_script(format!("window.__RYDD_LOCALE__ = {};", serde_json::to_string(&locale).unwrap()))
+                .js_init_script(format!(
+                    "window.__RYDD_LOCALE__ = {}; window.__RYDD_GLASS__ = {};",
+                    serde_json::to_string(&locale).unwrap(),
+                    glass::supported()
+                ))
                 .build(),
         )
         .menu(move |app| menu::build(app, norwegian))
@@ -95,6 +100,7 @@ pub fn run() {
             parse_dates,
             quick::close_quick,
             accent::accent_color,
+            glass::sidebar_glass,
             setting,
             set_setting,
         ])
