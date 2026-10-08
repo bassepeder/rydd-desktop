@@ -2,6 +2,18 @@ html:not(.mac) body.quick {
   background: var(--content);
 }
 
+/* over a dark desktop the glass alone gets too grey to read */
+html.mac body.quick {
+  background: rgba(255, 255, 255, 0.6);
+  border-radius: 12px;
+}
+
+@media (prefers-color-scheme: dark) {
+  html.mac body.quick {
+    background: rgba(30, 30, 32, 0.5);
+  }
+}
+
 .quick-panel {
   padding: 14px 18px 10px;
   display: flex;

@@ -22,7 +22,7 @@ fn window(app: &AppHandle) -> tauri::Result<WebviewWindow> {
         .center();
     #[cfg(target_os = "macos")]
     let builder = builder.transparent(true).effects(tauri::utils::config::WindowEffectsConfig {
-        effects: vec![tauri::window::Effect::Popover],
+        effects: vec![tauri::window::Effect::LiquidGlassRegular, tauri::window::Effect::Popover],
         state: Some(tauri::window::EffectState::Active),
         radius: Some(12.0),
         color: None,

@@ -174,3 +174,13 @@
     background: currentColor;
   }
 }
+
+html.glass .popover {
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--popover) 82%, transparent);
+}
+
+html.glass .popover .option,
+html.glass .popover-search {
+  border-radius: 8px;
+}
