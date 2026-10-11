@@ -76,7 +76,54 @@ CREATE TABLE settings (
 );
 ";
 
-const MIGRATIONS: &[&str] = &[SCHEMA];
+const NOW: &str = "CAST((julianday('now') - 2440587.5) * 86400000 AS INTEGER)";
+
+pub const SYNCED: [(&str, &str); 6] = [
+    ("areas", "area"),
+    ("projects", "project"),
+    ("headings", "heading"),
+    ("tasks", "task"),
+    ("checklist", "checklist"),
+    ("tags", "tag"),
+];
+
+// -1 marks a row made here, sync writes the other device's updated_at as it is, even 0
+fn sync_schema() -> String {
+    let mut sql = String::from(
+        "ALTER TABLE tasks ADD COLUMN reminder TEXT;
+         ALTER TABLE tasks ADD COLUMN repeat TEXT;
+         ALTER TABLE tasks ADD COLUMN repeated_from TEXT;
+         ALTER TABLE task_tags ADD COLUMN updated_at INTEGER NOT NULL DEFAULT -1;
+         CREATE TABLE tombstones (kind TEXT NOT NULL, uid TEXT NOT NULL, deleted_at INTEGER NOT NULL, PRIMARY KEY (kind, uid));",
+    );
+    for (table, kind) in SYNCED {
+        sql += &format!(
+            "ALTER TABLE {table} ADD COLUMN updated_at INTEGER NOT NULL DEFAULT -1;
+             UPDATE {table} SET updated_at = {NOW};
+             CREATE TRIGGER sync_{table}_inserted AFTER INSERT ON {table} BEGIN
+                 UPDATE {table} SET updated_at = {NOW} WHERE uid = NEW.uid AND NEW.updated_at = -1;
+                 DELETE FROM tombstones WHERE kind = '{kind}' AND uid = NEW.uid;
+             END;
+             CREATE TRIGGER sync_{table}_updated AFTER UPDATE ON {table} WHEN NEW.updated_at = OLD.updated_at BEGIN
+                 UPDATE {table} SET updated_at = {NOW} WHERE uid = NEW.uid;
+             END;
+             CREATE TRIGGER sync_{table}_deleted AFTER DELETE ON {table} BEGIN
+                 INSERT OR REPLACE INTO tombstones (kind, uid, deleted_at) VALUES ('{kind}', OLD.uid, {NOW});
+             END;"
+        );
+    }
+    sql += &format!(
+        "UPDATE task_tags SET updated_at = {NOW};
+         CREATE TRIGGER sync_task_tags_inserted AFTER INSERT ON task_tags BEGIN
+             UPDATE task_tags SET updated_at = {NOW} WHERE task = NEW.task AND tag = NEW.tag AND NEW.updated_at = -1;
+             DELETE FROM tombstones WHERE kind = 'link' AND uid = NEW.task || '/' || NEW.tag;
+         END;
+         CREATE TRIGGER sync_task_tags_deleted AFTER DELETE ON task_tags BEGIN
+             INSERT OR REPLACE INTO tombstones (kind, uid, deleted_at) VALUES ('link', OLD.task || '/' || OLD.tag, {NOW});
+         END;"
+    );
+    sql
+}
 
 pub fn open(path: &Path) -> rusqlite::Result<Connection> {
     let conn = Connection::open(path)?;
@@ -91,8 +138,9 @@ pub fn in_memory() -> rusqlite::Result<Connection> {
 fn prepare(mut conn: Connection) -> rusqlite::Result<Connection> {
     conn.pragma_update(None, "foreign_keys", true)?;
     let version: i64 = conn.pragma_query_value(None, "user_version", |r| r.get(0))?;
+    let migrations = [SCHEMA.to_string(), sync_schema()];
     let tx = conn.transaction()?;
-    for (i, sql) in MIGRATIONS.iter().enumerate().skip(version as usize) {
+    for (i, sql) in migrations.iter().enumerate().skip(version as usize) {
         tx.execute_batch(sql)?;
         tx.pragma_update(None, "user_version", i as i64 + 1)?;
     }

@@ -81,6 +81,9 @@ pub struct Task {
     pub sort_order: f64,
     pub today_order: f64,
     pub created_at: i64,
+    pub reminder: Option<String>,
+    pub repeat: Option<String>,
+    pub repeated_from: Option<String>,
 }
 
 impl Task {
@@ -116,6 +119,7 @@ impl Task {
                 self.start = Start::Someday;
                 self.start_date = None;
                 self.evening = false;
+                self.reminder = None;
             }
             Some(When::On { date }) if *date <= today => self.schedule(Some(&When::Today), today),
             Some(When::On { date }) => {
@@ -127,6 +131,7 @@ impl Task {
                 self.start = Start::Anytime;
                 self.start_date = None;
                 self.evening = false;
+                self.reminder = None;
             }
         }
     }

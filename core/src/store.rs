@@ -13,7 +13,7 @@ pub struct Store {
 }
 
 const TASK_COLS: &str = "uid, title, notes, start, start_date, evening, deadline, project, heading, area, \
-    status, completed_at, trashed_at, sort_order, today_order, created_at";
+    status, completed_at, trashed_at, sort_order, today_order, created_at, reminder, repeat, repeated_from";
 
 const PROJECT_COLS: &str =
     "uid, title, notes, area, start, start_date, deadline, status, completed_at, trashed_at, sort_order, created_at";
@@ -36,6 +36,9 @@ fn task_row(r: &Row) -> Result<Task> {
         sort_order: r.get(13)?,
         today_order: r.get(14)?,
         created_at: r.get(15)?,
+        reminder: r.get(16)?,
+        repeat: r.get(17)?,
+        repeated_from: r.get(18)?,
     })
 }
 
@@ -289,7 +292,7 @@ impl Store {
 
     fn save(&self, t: &Task) -> Result<()> {
         self.conn.execute(
-            &format!("INSERT OR REPLACE INTO tasks ({TASK_COLS}) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16)"),
+            &format!("INSERT OR REPLACE INTO tasks ({TASK_COLS}) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19)"),
             params![
                 t.uid,
                 t.title,
@@ -306,7 +309,10 @@ impl Store {
                 t.trashed_at,
                 t.sort_order,
                 t.today_order,
-                t.created_at
+                t.created_at,
+                t.reminder,
+                t.repeat,
+                t.repeated_from
             ],
         )?;
         Ok(())
@@ -316,7 +322,8 @@ impl Store {
     fn update(&self, t: &Task) -> Result<()> {
         self.conn.execute(
             "UPDATE tasks SET title = ?2, notes = ?3, start = ?4, start_date = ?5, evening = ?6, deadline = ?7, project = ?8,
-             heading = ?9, area = ?10, status = ?11, completed_at = ?12, trashed_at = ?13, sort_order = ?14, today_order = ?15
+             heading = ?9, area = ?10, status = ?11, completed_at = ?12, trashed_at = ?13, sort_order = ?14, today_order = ?15,
+             reminder = ?16, repeat = ?17
              WHERE uid = ?1",
             params![
                 t.uid,
@@ -333,7 +340,9 @@ impl Store {
                 t.completed_at,
                 t.trashed_at,
                 t.sort_order,
-                t.today_order
+                t.today_order,
+                t.reminder,
+                t.repeat
             ],
         )?;
         Ok(())
@@ -369,6 +378,9 @@ impl Store {
                 sort_order: s.min_order("sort_order")? - 1.0,
                 today_order: s.min_order("today_order")? - 1.0,
                 created_at: now,
+                reminder: None,
+                repeat: None,
+                repeated_from: None,
             };
             if let Some(order) = new.order {
                 if new.in_today { task.today_order = order } else { task.sort_order = order }
