@@ -14,7 +14,7 @@ export type Picker = {
   project?: string;
   x: number;
   y: number;
-  onPick?: (when: When | null) => void;
+  onPick?: (when: When | null, time: string | null) => void;
 };
 
 export const [picker, setPicker] = createSignal<Picker | null>(null);
@@ -37,9 +37,10 @@ function firstDayOfWeek(): number {
   return ["US", "CA", "MX", "BR", "JP", "KR", "TW", "IL", "PH"].includes(region) ? 0 : 1;
 }
 
-async function apply(p: Picker, value: When | null) {
+async function apply(p: Picker, value: When | null, time: string | null = null) {
+  const reminder = time ? time.slice(0, 5) : null;
   if (p.onPick) {
-    p.onPick(value);
+    p.onPick(value, reminder);
   } else if (p.mode === "deadline") {
     const date = value && value.kind === "on" ? value.date : value ? todayString() : null;
     if (p.project) await api.projectDeadline(p.project, date);
@@ -47,7 +48,7 @@ async function apply(p: Picker, value: When | null) {
   } else if (p.project) {
     await api.scheduleProject(p.project, value);
   } else {
-    await api.schedule(p.uids, value);
+    await api.schedule(p.uids, value, reminder);
   }
   setPicker(null);
 }
@@ -115,7 +116,7 @@ export default function WhenPicker() {
     setSuggestions(found);
   };
 
-  const pick = (w: When | null) => apply(p(), w);
+  const pick = (w: When | null, time: string | null = null) => apply(p(), w, time);
 
   return (
     <Portal>
@@ -134,7 +135,7 @@ export default function WhenPicker() {
             if (e.key === "Escape") setPicker(null);
             else if (e.key === "ArrowDown") (e.preventDefault(), setActive((a) => Math.min(a + 1, list.length - 1)));
             else if (e.key === "ArrowUp") (e.preventDefault(), setActive((a) => Math.max(a - 1, 0)));
-            else if (e.key === "Enter" && list[active()]) (e.preventDefault(), pick(list[active()].choice));
+            else if (e.key === "Enter" && list[active()]) (e.preventDefault(), pick(list[active()].choice, list[active()].time));
           }}
         />
         <Show
@@ -167,7 +168,7 @@ export default function WhenPicker() {
           <div class="suggestions">
             <For each={suggestions()} fallback={<div class="nothing">{t("noDates")}</div>}>
               {(s, i) => (
-                <button class="option" classList={{ active: i() === active() }} onMouseEnter={() => setActive(i())} onClick={() => pick(s.choice)}>
+                <button class="option" classList={{ active: i() === active() }} onMouseEnter={() => setActive(i())} onClick={() => pick(s.choice, s.time)}>
                   {label(s)}
                 </button>
               )}

@@ -99,6 +99,8 @@ export type Task = {
   sortOrder: number;
   todayOrder: number;
   createdAt: number;
+  reminder: string | null;
+  repeat: string | null;
 };
 
 export type ChecklistItem = { uid: string; task: string; title: string; done: boolean; sortOrder: number };
@@ -127,6 +129,7 @@ export type NewTask = {
   checklist?: string[];
   order?: number | null;
   inToday?: boolean;
+  reminder?: string | null;
 };
 
 export const api = {
@@ -141,7 +144,7 @@ export const api = {
   addTask: (task: NewTask) => invoke<string>("add_task", { task }),
   setTitle: (uid: string, title: string) => invoke("set_title", { uid, title }),
   setNotes: (uid: string, notes: string) => invoke("set_notes", { uid, notes }),
-  schedule: (uids: string[], when: When | null) => invoke("schedule", { uids, when }),
+  schedule: (uids: string[], when: When | null, reminder: string | null = null) => invoke("schedule", { uids, when, reminder }),
   setDeadline: (uids: string[], deadline: string | null) => invoke("set_deadline", { uids, deadline }),
   setStatus: (uids: string[], status: Status) => invoke("set_status", { uids, status }),
   moveTasks: (uids: string[], destination: Destination) => invoke("move_tasks", { uids, destination }),

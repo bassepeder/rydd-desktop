@@ -75,6 +75,7 @@ pub struct NewTask {
     pub checklist: Vec<String>,
     pub order: Option<f64>,
     pub in_today: bool,
+    pub reminder: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -390,6 +391,9 @@ impl Store {
             }
             if let Some(w) = &new.when {
                 task.schedule(Some(w), today);
+                if task.start_date.is_some() {
+                    task.reminder = new.reminder.clone();
+                }
             }
             s.save(&task)?;
             for (i, title) in new.checklist.iter().enumerate() {
@@ -473,6 +477,14 @@ impl Store {
                 }
                 i += 1.0;
             })
+        })
+    }
+
+    pub fn set_reminder(&self, uids: &[String], reminder: Option<&str>) -> Result<()> {
+        self.edit(uids, |t| {
+            if t.start_date.is_some() && t.start != Start::Someday {
+                t.reminder = reminder.map(str::to_string);
+            }
         })
     }
 
@@ -849,6 +861,20 @@ mod tests {
         assert_eq!(s.search("ærlig").unwrap().len(), 1);
         assert_eq!(s.search("økologiske").unwrap()[0].title, "Milk");
         assert!(s.search(" ").unwrap().is_empty());
+    }
+
+    #[test]
+    fn a_reminder_needs_a_date() {
+        let mut s = Store::in_memory().unwrap();
+        let today = day("2026-10-13");
+        let a = s.add_task(NewTask { title: "A".into(), ..Default::default() }, today).unwrap();
+        s.set_reminder(&[a.clone()], Some("20:00")).unwrap();
+        assert_eq!(s.task(&a).unwrap().unwrap().reminder, None);
+        s.schedule(&[a.clone()], Some(When::On { date: day("2026-10-16") }), today).unwrap();
+        s.set_reminder(&[a.clone()], Some("20:00")).unwrap();
+        assert_eq!(s.task(&a).unwrap().unwrap().reminder.as_deref(), Some("20:00"));
+        s.schedule(&[a.clone()], Some(When::Someday), today).unwrap();
+        assert_eq!(s.task(&a).unwrap().unwrap().reminder, None);
     }
 
     #[test]

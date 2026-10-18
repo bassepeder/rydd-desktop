@@ -89,8 +89,11 @@ pub fn set_notes(app: AppHandle, db: State<Db>, uid: String, notes: String) -> R
 }
 
 #[tauri::command]
-pub fn schedule(app: AppHandle, db: State<Db>, uids: Vec<String>, when: Option<When>) -> Res<()> {
-    write(&app, &db, |s| s.schedule(&uids, when, today()))
+pub fn schedule(app: AppHandle, db: State<Db>, uids: Vec<String>, when: Option<When>, reminder: Option<String>) -> Res<()> {
+    write(&app, &db, |s| {
+        s.schedule(&uids, when, today())?;
+        s.set_reminder(&uids, reminder.as_deref())
+    })
 }
 
 #[tauri::command]

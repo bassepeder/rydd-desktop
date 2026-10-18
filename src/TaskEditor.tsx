@@ -56,6 +56,7 @@ export default function TaskEditor(props: { uid: string }) {
   };
 
   const close = () => setEditing(null);
+  const withTime = (day: string, time: string | null) => (time ? t("whenAt", day, time.slice(0, 5)) : day);
   const task = () => detail()?.task;
   const today = todayString();
 
@@ -123,7 +124,7 @@ export default function TaskEditor(props: { uid: string }) {
                 <Show when={tk().start !== "SOMEDAY" && tk().startDate}>
                   <span class="badge" onClick={(e) => openPicker("when", [props.uid], e.currentTarget)}>
                     {tk().startDate! <= today ? tk().evening ? <MoonIcon size={13} /> : <TodayIcon size={13} /> : <CalendarIcon size={13} />}
-                    {tk().startDate! <= today ? (tk().evening ? t("thisEvening") : t("today")) : shortDay(tk().startDate!)}
+                    {withTime(tk().startDate! <= today ? (tk().evening ? t("thisEvening") : t("today")) : shortDay(tk().startDate!), tk().reminder)}
                   </span>
                 </Show>
                 <Show when={tk().deadline}>

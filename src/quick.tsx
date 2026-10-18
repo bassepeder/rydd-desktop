@@ -26,6 +26,7 @@ function Quick() {
   const [notes, setNotes] = createSignal("");
   const [when, setWhen] = createSignal<When | null>(null);
   const [deadline, setDeadline] = createSignal<string | null>(null);
+  const [reminder, setReminder] = createSignal<string | null>(null);
   const [tags, setTags] = createSignal<string[]>([]);
   const [tagText, setTagText] = createSignal<string | null>(null);
   let titleEl!: HTMLInputElement;
@@ -44,6 +45,7 @@ function Quick() {
     setNotes("");
     setWhen(null);
     setDeadline(null);
+    setReminder(null);
     setTags([]);
     setTagText(null);
   };
@@ -55,7 +57,7 @@ function Quick() {
 
   const save = async () => {
     if (!title().trim() && !notes().trim()) return close();
-    await api.addTask({ title: title(), notes: notes(), when: when(), deadline: deadline(), tags: tags(), destination: { kind: "inbox" } });
+    await api.addTask({ title: title(), notes: notes(), when: when(), reminder: reminder(), deadline: deadline(), tags: tags(), destination: { kind: "inbox" } });
     close();
   };
 
@@ -78,8 +80,11 @@ function Quick() {
   };
 
   const pick = (mode: "when" | "deadline", anchor: Element) => {
-    openPicker(mode, [], anchor, undefined, (w) => {
-      if (mode === "when") setWhen(w);
+    openPicker(mode, [], anchor, undefined, (w, time) => {
+      if (mode === "when") {
+        setWhen(w);
+        setReminder(time);
+      }
       else setDeadline(w && w.kind === "on" ? w.date : null);
       fit();
       titleEl.focus();
@@ -133,7 +138,7 @@ function Quick() {
           {(w) => (
             <button class="quick-chip" onClick={(e) => pick("when", e.currentTarget)}>
               {w().kind === "today" ? <TodayIcon size={12} /> : w().kind === "evening" ? <MoonIcon size={12} /> : w().kind === "someday" ? <SomedayIcon size={12} /> : <CalendarIcon size={12} />}
-              {whenLabel(w())}
+              {reminder() ? t("whenAt", whenLabel(w()), reminder()!) : whenLabel(w())}
             </button>
           )}
         </Show>
