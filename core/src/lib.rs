@@ -3,5 +3,6 @@ pub mod db;
 pub mod lists;
 pub mod model;
 pub mod store;
+pub mod sync;
 
 pub use store::Store;
