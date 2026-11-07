@@ -821,6 +821,16 @@ impl Store {
         })
     }
 
+    // no tombstones either, or the deletions would spread to the other devices
+    pub fn clear_for_sync(&mut self) -> Result<()> {
+        self.transaction(|s| {
+            s.conn.execute_batch(
+                "DELETE FROM task_tags; DELETE FROM checklist; DELETE FROM tasks; DELETE FROM headings;
+                 DELETE FROM projects; DELETE FROM areas; DELETE FROM tags; DELETE FROM tombstones;",
+            )
+        })
+    }
+
     pub fn setting(&self, key: &str) -> Result<Option<String>> {
         self.conn.query_row("SELECT value FROM settings WHERE key = ?1", [key], |r| r.get(0)).optional()
     }

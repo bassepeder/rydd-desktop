@@ -65,6 +65,20 @@ const en = {
   nothingFound: "Nothing found for “%1”",
   move: "Move",
   noProjectOrArea: "No Project or Area",
+  settings: "Settings",
+  sync: "Sync",
+  syncHint: "Pick a folder that Syncthing, Nextcloud or a similar app keeps the same on your other devices.",
+  chooseFolder: "Choose Folder…",
+  syncingThrough: "Syncing through %1",
+  lastSynced: "Last synced %1",
+  notSynced: "Not synced yet",
+  justNow: "just now",
+  syncNow: "Sync Now",
+  stopSync: "Stop Syncing",
+  syncFolderError: "Can’t reach the folder. Pick it again.",
+  joinPrompt: "This computer has to-dos of its own. Add them to the ones already syncing, or replace them with what’s there?",
+  joinAdd: "Add Them",
+  joinReplace: "Replace",
 };
 
 const nb: typeof en = {
@@ -134,6 +148,20 @@ const nb: typeof en = {
   nothingFound: "Fant ingenting for «%1»",
   move: "Flytt",
   noProjectOrArea: "Ikke noe prosjekt eller område",
+  settings: "Innstillinger",
+  sync: "Synkronisering",
+  syncHint: "Velg en mappe som Syncthing, Nextcloud eller en lignende app holder lik på de andre enhetene dine.",
+  chooseFolder: "Velg mappe …",
+  syncingThrough: "Synkroniserer via %1",
+  lastSynced: "Sist synkronisert %1",
+  notSynced: "Ikke synkronisert ennå",
+  justNow: "akkurat nå",
+  syncNow: "Synkroniser nå",
+  stopSync: "Slutt å synkronisere",
+  syncFolderError: "Får ikke tak i mappen. Velg den på nytt.",
+  joinPrompt: "Denne datamaskinen har egne gjøremål. Vil du legge dem til de som allerede synkroniseres, eller erstatte dem med det som ligger der?",
+  joinAdd: "Legg dem til",
+  joinReplace: "Erstatt",
 };
 
 export type Key = keyof typeof en;

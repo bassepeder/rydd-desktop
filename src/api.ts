@@ -141,6 +141,7 @@ export const api = {
   area: (uid: string) => invoke<Area | null>("area", { uid }),
   allTags: () => invoke<string[]>("all_tags"),
   search: (query: string) => invoke<Task[]>("search", { query }),
+  openSettings: () => invoke("open_settings"),
   addTask: (task: NewTask) => invoke<string>("add_task", { task }),
   setTitle: (uid: string, title: string) => invoke("set_title", { uid, title }),
   setNotes: (uid: string, notes: string) => invoke("set_notes", { uid, notes }),

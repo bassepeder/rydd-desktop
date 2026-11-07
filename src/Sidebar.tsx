@@ -7,6 +7,7 @@ import {
   InboxIcon,
   LogbookIcon,
   PlusIcon,
+  SlidersIcon,
   ProjectIcon,
   SomedayIcon,
   TodayIcon,
@@ -121,6 +122,9 @@ export default function Sidebar() {
         <button onClick={() => newListMenu()}>
           <PlusIcon size={14} />
           {t("newList")}
+        </button>
+        <button title={t("settings")} onClick={() => api.openSettings()}>
+          <SlidersIcon size={15} />
         </button>
       </div>
     </nav>

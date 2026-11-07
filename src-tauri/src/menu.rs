@@ -14,6 +14,8 @@ pub fn build(app: &AppHandle, norwegian: bool) -> tauri::Result<Menu<Wry>> {
         &[
             &PredefinedMenuItem::about(app, Some(tr("About Rydd", "Om Rydd")), Some(about))?,
             &sep()?,
+            &item("settings", tr("Settings…", "Innstillinger…"), Some("CmdOrCtrl+,"))?,
+            &sep()?,
             &PredefinedMenuItem::services(app, Some(tr("Services", "Tjenester")))?,
             &sep()?,
             &PredefinedMenuItem::hide(app, Some(tr("Hide Rydd", "Skjul Rydd")))?,

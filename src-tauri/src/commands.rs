@@ -22,6 +22,7 @@ fn err(e: rusqlite::Error) -> String {
 fn write<T>(app: &AppHandle, db: &State<Db>, f: impl FnOnce(&mut Store) -> rusqlite::Result<T>) -> Res<T> {
     let out = f(&mut db.0.lock().unwrap()).map_err(err)?;
     let _ = app.emit("changed", ());
+    crate::sync::soon(app);
     Ok(out)
 }
 
@@ -66,6 +67,11 @@ pub fn area(db: State<Db>, uid: String) -> Res<Option<Area>> {
 #[tauri::command]
 pub fn search(db: State<Db>, query: String) -> Res<Vec<Task>> {
     db.0.lock().unwrap().search(&query).map_err(err)
+}
+
+#[tauri::command]
+pub fn open_settings(app: AppHandle) -> Res<()> {
+    crate::settings::open(&app).map_err(|e| e.to_string())
 }
 
 #[tauri::command]

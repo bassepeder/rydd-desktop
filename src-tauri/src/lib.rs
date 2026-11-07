@@ -3,6 +3,8 @@ mod commands;
 mod glass;
 mod menu;
 mod quick;
+mod settings;
+mod sync;
 
 use commands::*;
 use std::sync::Mutex;
@@ -10,11 +12,20 @@ use tauri::{Emitter, Manager};
 use tauri::plugin::Builder as PluginBuilder;
 use tauri_plugin_window_state::StateFlags;
 
+fn locale() -> String {
+    sys_locale::get_locale().unwrap_or_else(|| "en".into())
+}
+
+pub(crate) fn norwegian() -> bool {
+    let locale = locale();
+    ["nb", "nn", "no"].iter().any(|l| locale.starts_with(l))
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    let locale = sys_locale::get_locale().unwrap_or_else(|| "en".into());
+    let locale = locale();
     let parser = rydd_core::dates::DateParser::new(&locale);
-    let norwegian = ["nb", "nn", "no"].iter().any(|l| locale.starts_with(l));
+    let norwegian = norwegian();
     tauri::Builder::default()
         .manage(parser)
         .plugin(
@@ -28,8 +39,13 @@ pub fn run() {
         )
         .menu(move |app| menu::build(app, norwegian))
         .on_menu_event(|app, event| {
-            let _ = app.emit("menu", event.id().0.as_str());
+            if event.id().0 == "settings" {
+                let _ = settings::open(app);
+            } else {
+                let _ = app.emit("menu", event.id().0.as_str());
+            }
         })
+        .plugin(tauri_plugin_dialog::init())
         .plugin(
             tauri_plugin_global_shortcut::Builder::new()
                 .with_shortcut("ctrl+space")
@@ -52,6 +68,7 @@ pub fn run() {
             std::fs::create_dir_all(&dir)?;
             let store = rydd_core::Store::open(&dir.join("rydd.db"))?;
             app.manage(Db(Mutex::new(store)));
+            sync::start(app.handle());
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -62,6 +79,7 @@ pub fn run() {
             area,
             all_tags,
             search,
+            open_settings,
             add_task,
             set_title,
             set_notes,
@@ -101,6 +119,10 @@ pub fn run() {
             quick::close_quick,
             accent::accent_color,
             glass::sidebar_glass,
+            sync::sync_status,
+            sync::sync_now,
+            sync::stop_sync,
+            sync::choose_sync_folder,
             setting,
             set_setting,
         ])

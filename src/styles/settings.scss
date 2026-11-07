@@ -1,0 +1,45 @@
+body.settings {
+  background: var(--content);
+}
+
+.settings-pane {
+  padding: 18px 22px;
+
+  h2 {
+    font-size: 13px;
+    font-weight: 600;
+    margin: 0 0 8px;
+  }
+
+  p {
+    margin: 0 0 6px;
+    font-size: 13px;
+    line-height: 1.4;
+  }
+
+  .hint {
+    color: var(--text-2);
+  }
+}
+
+.buttons {
+  display: flex;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+.push {
+  font-size: 13px;
+  padding: 3px 12px;
+  border-radius: 6px;
+  background: var(--card);
+  box-shadow: 0 0 0 0.5px rgba(0, 0, 0, 0.2), 0 1px 1px rgba(0, 0, 0, 0.08);
+
+  &:active {
+    background: var(--field);
+  }
+
+  &:disabled {
+    opacity: 0.5;
+  }
+}

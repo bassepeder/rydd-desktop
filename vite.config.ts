@@ -8,7 +8,7 @@ export default defineConfig({
   clearScreen: false,
   build: {
     rollupOptions: {
-      input: { main: "index.html", quick: "quick.html" },
+      input: { main: "index.html", quick: "quick.html", settings: "settings.html" },
     },
   },
   server: {
