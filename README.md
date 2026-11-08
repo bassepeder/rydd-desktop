@@ -2,7 +2,7 @@
 
 A to-do app for the desktop, heavily inspired by Things 3.
 
-Things 3 is my favourite to-do app, but it only runs on Apple's devices. I want something like it that isn't tied to one platform, so I'm building my own, starting with the desktop. The sidebar, the lists, the way a to-do opens in place and most of the look are copied from Things as closely as I could manage. Rydd isn't affiliated with Cultured Code, who make Things.
+Things 3 is my favourite to-do app, but it only runs on Apple's devices. I want something like it that isn't tied to one platform, so I'm building my own. The sidebar, the lists, the way a to-do opens in place and most of the look are copied from Things as closely as I could manage. Rydd isn't affiliated with Cultured Code, who make Things.
 
 Rydd means "tidy up" in Norwegian.
 
@@ -16,7 +16,12 @@ It's made with Tauri. The data and the logic live in Rust and the window is a we
 - Dates and deadlines, and typing dates like `fri 8pm` or `in 3 days`
 - Quick Entry from anywhere with Ctrl+Space
 - Keyboard shortcuts close to the ones in Things, and drag to reorder
+- Sync between your computers through a shared folder, if you want it
 - English and Norwegian, light and dark mode
+
+## Syncing
+
+Sync is off until you turn it on in Settings. Pick a folder that something like Syncthing or the Nextcloud client keeps the same on your devices. Each computer writes its own file there and reads the others'.
 
 ## Building
 
