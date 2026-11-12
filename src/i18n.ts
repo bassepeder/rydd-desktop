@@ -76,7 +76,8 @@ const en = {
   syncNow: "Sync Now",
   stopSync: "Stop Syncing",
   syncFolderError: "Can’t reach the folder. Pick it again.",
-  joinPrompt: "This computer has to-dos of its own. Add them to the ones already syncing, or replace them with what’s there?",
+  joinTitle: "This computer has to-dos of its own",
+  joinPrompt: "Add them to the ones already syncing, or replace them with what’s in the folder?",
   joinAdd: "Add Them",
   joinReplace: "Replace",
 };
@@ -159,7 +160,8 @@ const nb: typeof en = {
   syncNow: "Synkroniser nå",
   stopSync: "Slutt å synkronisere",
   syncFolderError: "Får ikke tak i mappen. Velg den på nytt.",
-  joinPrompt: "Denne datamaskinen har egne gjøremål. Vil du legge dem til de som allerede synkroniseres, eller erstatte dem med det som ligger der?",
+  joinTitle: "Denne datamaskinen har egne gjøremål",
+  joinPrompt: "Vil du legge dem til de som allerede synkroniseres, eller erstatte dem med det som ligger i mappen?",
   joinAdd: "Legg dem til",
   joinReplace: "Erstatt",
 };

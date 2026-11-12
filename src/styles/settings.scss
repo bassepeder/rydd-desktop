@@ -43,3 +43,28 @@ body.settings {
     opacity: 0.5;
   }
 }
+
+.spacer {
+  flex: 1;
+}
+
+html.glass .push {
+  border-radius: 999px;
+  padding: 4px 14px;
+  background: rgba(0, 0, 0, 0.06);
+  box-shadow: none;
+
+  &:active {
+    background: rgba(0, 0, 0, 0.12);
+  }
+}
+
+@media (prefers-color-scheme: dark) {
+  html.glass .push {
+    background: rgba(255, 255, 255, 0.12);
+
+    &:active {
+      background: rgba(255, 255, 255, 0.2);
+    }
+  }
+}

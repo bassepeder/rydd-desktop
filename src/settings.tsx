@@ -2,13 +2,15 @@ import { createSignal, onCleanup, onMount, Show } from "solid-js";
 import { render } from "solid-js/web";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
-import { getCurrentWindow } from "@tauri-apps/api/window";
+import { getCurrentWindow, LogicalSize } from "@tauri-apps/api/window";
 import { locale, t } from "./i18n";
 import "./styles/base.scss";
 import "./styles/settings.scss";
 
 type Status = { folder: string | null; last: number | null; error: string | null };
 
+if (navigator.userAgent.includes("Mac")) document.documentElement.classList.add("mac");
+if ((window as any).__RYDD_GLASS__) document.documentElement.classList.add("glass");
 document.addEventListener("contextmenu", (e) => e.preventDefault());
 invoke<string | null>("accent_color").then((rgb) => rgb && document.documentElement.style.setProperty("--accent-rgb", rgb));
 
@@ -24,7 +26,19 @@ function ago(ms: number) {
 function Settings() {
   const [status, setStatus] = createSignal<Status>({ folder: null, last: null, error: null });
   const [busy, setBusy] = createSignal(false);
-  const refresh = () => invoke<Status>("sync_status").then(setStatus);
+  let pane!: HTMLDivElement;
+  const fit = async () => {
+    const win = getCurrentWindow();
+    const [size, scale] = await Promise.all([win.innerSize(), win.scaleFactor()]);
+    // the size Tauri gives and takes includes the title bar here
+    const titleBar = size.height / scale - window.innerHeight;
+    await win.setSize(new LogicalSize(480, Math.ceil(pane.getBoundingClientRect().height + titleBar)));
+  };
+  const refresh = () =>
+    invoke<Status>("sync_status").then((s) => {
+      setStatus(s);
+      return fit();
+    });
 
   onMount(() => {
     refresh().then(() => getCurrentWindow().show());
@@ -38,7 +52,7 @@ function Settings() {
 
   const choose = async () => {
     setBusy(true);
-    await invoke("choose_sync_folder", { prompt: t("joinPrompt"), add: t("joinAdd"), replace: t("joinReplace"), cancel: t("cancelTask") }).catch(() => {});
+    await invoke("choose_sync_folder", { title: t("joinTitle"), prompt: t("joinPrompt"), add: t("joinAdd"), replace: t("joinReplace"), cancel: t("cancelTask") }).catch(() => {});
     setBusy(false);
     refresh();
   };
@@ -46,7 +60,7 @@ function Settings() {
   const folderName = () => status().folder?.split(/[\\/]/).filter(Boolean).pop() ?? "";
 
   return (
-    <div class="settings-pane">
+    <div class="settings-pane" ref={pane}>
       <h2>{t("sync")}</h2>
       <Show
         when={status().folder}

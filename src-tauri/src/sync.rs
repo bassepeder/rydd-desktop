@@ -164,8 +164,18 @@ pub fn stop_sync(app: AppHandle) {
 }
 
 #[tauri::command]
-pub async fn choose_sync_folder(app: AppHandle, prompt: String, add: String, replace: String, cancel: String) -> Result<bool, String> {
-    let Some(picked) = app.dialog().file().blocking_pick_folder() else { return Ok(false) };
+pub async fn choose_sync_folder(
+    app: AppHandle,
+    window: tauri::WebviewWindow,
+    title: String,
+    prompt: String,
+    add: String,
+    replace: String,
+    cancel: String,
+) -> Result<bool, String> {
+    // not as a sheet, the dialog plugin raises the panel's level and the window keeps floating after
+    let picker = app.dialog().file().set_can_create_directories(true);
+    let Some(picked) = picker.blocking_pick_folder() else { return Ok(false) };
     let folder = picked.into_path().map_err(|e| e.to_string())?;
     let device = device_id(&app)?;
     let theirs = others(&folder, &format!("rydd-{device}.json"), &device, now_millis())?;
@@ -179,6 +189,8 @@ pub async fn choose_sync_folder(app: AppHandle, prompt: String, add: String, rep
         let answer = app
             .dialog()
             .message(prompt)
+            .title(title)
+            .parent(&window)
             .buttons(MessageDialogButtons::YesNoCancelCustom(add.clone(), replace.clone(), cancel))
             .blocking_show_with_result();
         let replacing = match answer {
