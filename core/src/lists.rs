@@ -497,7 +497,7 @@ mod tests {
         let mut s = Store::in_memory().unwrap();
         let today = day("2025-01-09");
         let a = s.add_task(NewTask { title: "Milk".into(), ..Default::default() }, today).unwrap();
-        s.set_status(&[a.clone()], Status::Completed).unwrap();
+        s.set_status(&[a.clone()], Status::Completed, today).unwrap();
         assert!(titles(&build(&View::Inbox, &s.snapshot(&[]).unwrap(), &Extra::default(), today))[0].is_empty());
         assert_eq!(titles(&build(&View::Inbox, &s.snapshot(&[a]).unwrap(), &Extra::default(), today))[0], vec!["Milk"]);
     }

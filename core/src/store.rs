@@ -1,5 +1,6 @@
 use crate::db;
 use crate::model::*;
+use crate::repeat::{derived_uid, RepeatRule};
 use chrono::NaiveDate;
 use rusqlite::{Connection, OptionalExtension, Row, params};
 use serde::Serialize;
@@ -492,14 +493,53 @@ impl Store {
         self.edit(uids, |t| t.deadline = deadline)
     }
 
-    pub fn set_status(&mut self, uids: &[String], status: Status) -> Result<()> {
+    pub fn set_status(&mut self, uids: &[String], status: Status, today: NaiveDate) -> Result<()> {
         let now = now_millis();
         self.transaction(|s| {
-            s.edit(uids, |t| {
+            for uid in uids {
+                let Some(mut t) = s.task(uid)? else { continue };
+                let was_open = t.is_open();
                 t.status = status;
                 t.completed_at = if status == Status::Open { None } else { Some(now) };
-            })
+                s.update(&t)?;
+                if was_open && status != Status::Open {
+                    if let Some(rule) = t.repeat.as_deref().and_then(RepeatRule::decode) {
+                        s.repeat_next(&t, &rule, today, now)?;
+                    }
+                }
+                if !was_open && status == Status::Open {
+                    s.conn.execute("DELETE FROM tasks WHERE repeated_from = ?1 AND status = 'OPEN'", [uid])?;
+                }
+            }
+            Ok(())
         })
+    }
+
+    fn repeat_next(&self, t: &Task, rule: &RepeatRule, today: NaiveDate, now: i64) -> Result<()> {
+        let start = t.start_date.unwrap_or(today);
+        let next = if rule.after_completion { rule.next_after_completion(today) } else { rule.next_after(start.max(today), start) };
+        let mut copy = t.clone();
+        // so two devices ticking off the same round offline make the same next one
+        copy.uid = derived_uid(&[&t.uid, &next.to_string()]);
+        if self.task(&copy.uid)?.is_some() {
+            return Ok(());
+        }
+        copy.status = Status::Open;
+        copy.completed_at = None;
+        copy.start = Start::Anytime;
+        copy.start_date = Some(next);
+        copy.deadline = t.deadline.map(|d| next + chrono::Duration::days((d - start).num_days()));
+        copy.repeated_from = Some(t.uid.clone());
+        copy.created_at = now;
+        self.save(&copy)?;
+        for item in self.checklist(&t.uid)? {
+            self.conn.execute(
+                "INSERT OR IGNORE INTO checklist (uid, task, title, done, sort_order) VALUES (?1, ?2, ?3, 0, ?4)",
+                params![derived_uid(&[&copy.uid, &item.uid]), copy.uid, item.title, item.sort_order],
+            )?;
+        }
+        self.conn.execute("INSERT OR IGNORE INTO task_tags (task, tag) SELECT ?1, tag FROM task_tags WHERE task = ?2", params![copy.uid, t.uid])?;
+        Ok(())
     }
 
     pub fn move_to(&mut self, uids: &[String], destination: &Destination) -> Result<()> {
@@ -860,6 +900,22 @@ mod tests {
         let b = s.task(&b).unwrap().unwrap();
         assert!(b.today_order < a.today_order);
         assert_eq!(b.start, Start::Anytime);
+    }
+
+    #[test]
+    fn ticking_off_a_repeating_to_do_makes_the_next_round() {
+        let mut s = Store::in_memory().unwrap();
+        let today = day("2026-11-13");
+        let a = s.add_task(NewTask { title: "Water plants".into(), when: Some(When::Today), checklist: vec!["Ferns".into()], ..Default::default() }, today).unwrap();
+        s.conn.execute("UPDATE tasks SET repeat = 'S|WEEK|1|' WHERE uid = ?1", [&a]).unwrap();
+        s.set_status(&[a.clone()], Status::Completed, today).unwrap();
+        let next = derived_uid(&[&a, "2026-11-20"]);
+        let copy = s.task(&next).unwrap().unwrap();
+        assert_eq!(copy.start_date, Some(day("2026-11-20")));
+        assert_eq!(copy.repeated_from, Some(a.clone()));
+        assert_eq!(s.checklist(&next).unwrap().len(), 1);
+        s.set_status(&[a], Status::Open, today).unwrap();
+        assert!(s.task(&next).unwrap().is_none());
     }
 
     #[test]

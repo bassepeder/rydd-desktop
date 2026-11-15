@@ -109,7 +109,7 @@ pub fn set_deadline(app: AppHandle, db: State<Db>, uids: Vec<String>, deadline: 
 
 #[tauri::command]
 pub fn set_status(app: AppHandle, db: State<Db>, uids: Vec<String>, status: Status) -> Res<()> {
-    write(&app, &db, |s| s.set_status(&uids, status))
+    write(&app, &db, |s| s.set_status(&uids, status, today()))
 }
 
 #[tauri::command]
