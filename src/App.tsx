@@ -1,4 +1,4 @@
-import { createSignal, onMount, Show } from "solid-js";
+import { createSignal, onSettled, Show } from "solid-js";
 import { invoke } from "@tauri-apps/api/core";
 import { api } from "./api";
 import { getCurrentWindow } from "@tauri-apps/api/window";
@@ -48,7 +48,7 @@ export default function App() {
     el.addEventListener("pointerup", up);
   };
 
-  onMount(async () => {
+  const start = async () => {
     const saved = Number(await api.setting("sidebarWidth").catch(() => null)) || 240;
     setWidth(saved);
     const look = await placeGlass(saved);
@@ -64,10 +64,14 @@ export default function App() {
     await reload().catch(() => {});
     // not in rAF, which doesn't run while the window is hidden
     getCurrentWindow().show();
+  };
+
+  onSettled(() => {
+    start();
   });
 
   return (
-    <div class="app" classList={{ inactive: !windowFocused() }} style={{ "--sidebar-width": `${width()}px` }}>
+    <div class={["app", { inactive: !windowFocused() }]} style={{ "--sidebar-width": `${width()}px` }}>
       <div class="drag" data-tauri-drag-region />
       <Sidebar />
       <div class="resizer" onPointerDown={resize} />

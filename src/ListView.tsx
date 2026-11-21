@@ -1,4 +1,5 @@
-import { createEffect, createMemo, createSignal, For, JSX, Match, on, Show, Switch } from "solid-js";
+import { createEffect, createMemo, createSignal, flush, For, Match, Show, Switch } from "solid-js";
+import type { JSX } from "@solidjs/web";
 import { api, Destination, Header, NewTask, Project, ProjectRow, Section, TaskRow } from "./api";
 import { addDays, capital, formatMonth, formatMonthYear, formatWeekday, parseDay, todayString } from "./format";
 import { t, Key } from "./i18n";
@@ -137,16 +138,17 @@ function select(uid: string, e: MouseEvent) {
 }
 
 function SectionHeader(props: { header: Header }) {
-  const h = props.header;
+  const as = <K extends Header["kind"]>(kind: K) =>
+    props.header.kind === kind ? (props.header as Extract<Header, { kind: K }>) : false;
   return (
     <Switch>
-      <Match when={h.kind === "evening"}>
+      <Match when={as("evening")}>
         <div class="section-title evening">
           <MoonIcon size={14} />
           {t("thisEvening")}
         </div>
       </Match>
-      <Match when={h.kind === "day" && h}>
+      <Match when={as("day")}>
         {(d) => {
           const tomorrow = d().date === addDays(todayString(), 1);
           return (
@@ -157,18 +159,18 @@ function SectionHeader(props: { header: Header }) {
           );
         }}
       </Match>
-      <Match when={h.kind === "restOfMonth" && h}>
+      <Match when={as("restOfMonth")}>
         {(d) => <div class="day-title">{t("restOf", formatMonth(d().date))}</div>}
       </Match>
-      <Match when={h.kind === "month" && h}>{(d) => <div class="day-title">{formatMonth(d().date)}</div>}</Match>
-      <Match when={h.kind === "year" && h}>{(d) => <div class="day-title">{d().year}</div>}</Match>
-      <Match when={h.kind === "loggedDay" && h}>
+      <Match when={as("month")}>{(d) => <div class="day-title">{formatMonth(d().date)}</div>}</Match>
+      <Match when={as("year")}>{(d) => <div class="day-title">{d().year}</div>}</Match>
+      <Match when={as("loggedDay")}>
         {(d) => <div class="section-title">{d().date === todayString() ? t("today") : t("yesterday")}</div>}
       </Match>
-      <Match when={h.kind === "loggedMonth" && h}>
+      <Match when={as("loggedMonth")}>
         {(d) => <div class="section-title">{formatMonthYear(d().date)}</div>}
       </Match>
-      <Match when={h.kind === "project" && h}>
+      <Match when={as("project")}>
         {(p) => (
           <div class="section-title link" onClick={() => setView({ kind: "project", uid: p().uid })}>
             <ProjectIcon progress={p().progress} size={14} />
@@ -176,7 +178,7 @@ function SectionHeader(props: { header: Header }) {
           </div>
         )}
       </Match>
-      <Match when={h.kind === "area" && h}>
+      <Match when={as("area")}>
         {(a) => (
           <div class="section-title link" onClick={() => setView({ kind: "area", uid: a().uid })}>
             <AreaIcon size={15} />
@@ -184,17 +186,25 @@ function SectionHeader(props: { header: Header }) {
           </div>
         )}
       </Match>
-      <Match when={h.kind === "heading" && h}>{(hd) => <HeadingTitle uid={hd().uid} title={hd().title} />}</Match>
-      <Match when={h.kind === "later" && h}>
+      <Match when={as("heading")}>{(hd) => <HeadingTitle uid={hd().uid} title={hd().title} />}</Match>
+      <Match when={as("later")}>
         {(l) => (
-          <button class="show-more" onClick={() => (setShowLater(!l().open), reload())}>
+          <button class="show-more" onClick={() => {
+              setShowLater(!l().open);
+              flush();
+              reload();
+            }}>
             {l().open ? t("hideLater") : t(l().count == 1 ? "showLaterOne" : "showLater", l().count)}
           </button>
         )}
       </Match>
-      <Match when={h.kind === "logged" && h}>
+      <Match when={as("logged")}>
         {(l) => (
-          <button class="show-more" onClick={() => (setShowLogged(!l().open), reload())}>
+          <button class="show-more" onClick={() => {
+              setShowLogged(!l().open);
+              flush();
+              reload();
+            }}>
             {l().open ? t("hideLogged") : t(l().count == 1 ? "showLoggedOne" : "showLogged", l().count)}
           </button>
         )}
@@ -204,22 +214,21 @@ function SectionHeader(props: { header: Header }) {
 }
 
 function HeadingTitle(props: { uid: string; title: string }) {
-  let input!: HTMLInputElement;
-  const [value, setValue] = createSignal(props.title);
-  createEffect(on(() => props.title, (v) => setValue(v)));
+  let input: HTMLInputElement | undefined;
+  const [value, setValue] = createSignal(() => props.title);
   const save = () => {
     if (value() !== props.title) api.renameHeading(props.uid, value());
   };
   return (
     <div class="heading-title">
       <input
-        ref={input}
+        ref={(el) => (input = el)}
         value={value()}
         placeholder={t("newHeading")}
         onInput={(e) => setValue(e.currentTarget.value)}
         onBlur={save}
         onKeyDown={(e) => {
-          if (e.key === "Enter" || e.key === "Escape") input.blur();
+          if (e.key === "Enter" || e.key === "Escape") input?.blur();
         }}
       />
       <button class="more" onClick={() => headingMenu(props.uid)}>
@@ -233,7 +242,7 @@ function ProjectRowView(props: { item: ProjectRow }) {
   return (
     <div class="row-content project-row" onDblClick={() => setView({ kind: "project", uid: props.item.uid })}>
       <ProjectIcon progress={props.item.progress} size={16} color={props.item.status === "OPEN" ? undefined : "var(--text-3)"} />
-      <span class="row-title" classList={{ untitled: !props.item.title }}>
+      <span class={["row-title", { untitled: !props.item.title }]}>
         {props.item.title || t("newProject")}
       </span>
     </div>
@@ -243,12 +252,8 @@ function ProjectRowView(props: { item: ProjectRow }) {
 function ListTitle(props: { project: Project | null; areaTitle: string | null }) {
   const v = () => view();
   const info = () => builtIn[v().kind];
-  const [title, setTitle] = createSignal("");
-  const [notes, setNotes] = createSignal("");
-  createEffect(() => {
-    setTitle(props.project?.title ?? props.areaTitle ?? "");
-    setNotes(props.project?.notes ?? "");
-  });
+  const [title, setTitle] = createSignal(() => props.project?.title ?? props.areaTitle ?? "");
+  const [notes, setNotes] = createSignal(() => props.project?.notes ?? "");
   const saveTitle = () => {
     const cur = v();
     if (cur.kind === "project" && title() !== props.project?.title) api.projectTitle(cur.uid, title());
@@ -261,14 +266,14 @@ function ListTitle(props: { project: Project | null; areaTitle: string | null })
     const all = [...(side?.projects ?? []), ...(side?.areas.flatMap((a) => a.projects) ?? [])];
     return all.find((x) => x.uid === p.uid)?.progress ?? 0;
   };
-  let notesEl!: HTMLTextAreaElement;
+  let notesEl: HTMLTextAreaElement | undefined;
   const grow = () => {
+    if (!notesEl) return;
     notesEl.style.height = "auto";
     notesEl.style.height = notesEl.scrollHeight + "px";
   };
-  createEffect(() => {
-    notes();
-    if (notesEl) queueMicrotask(grow);
+  createEffect(notes, () => {
+    requestAnimationFrame(grow);
   });
   return (
     <header class="list-header">
@@ -308,7 +313,7 @@ function ListTitle(props: { project: Project | null; areaTitle: string | null })
         </h1>
         <Show when={v().kind === "project"}>
           <textarea
-            ref={notesEl}
+            ref={(el) => (notesEl = el)}
             class="list-notes"
             rows={1}
             value={notes()}
@@ -332,14 +337,13 @@ export default function ListView() {
   const [project, setProject] = createSignal<Project | null>(null);
   const [areaTitle, setAreaTitle] = createSignal<string | null>(null);
 
-  createEffect(() => {
-    const v = view();
-    sidebar();
-    if (v.kind === "project") api.project(v.uid).then(setProject);
-    else setProject(null);
-    if (v.kind === "area") api.area(v.uid).then((a) => setAreaTitle(a?.title ?? ""));
-    else setAreaTitle(null);
-  });
+  createEffect(
+    () => ({ v: view(), side: sidebar() }),
+    ({ v }) => {
+      Promise.resolve(v.kind === "project" ? api.project(v.uid) : null).then(setProject);
+      Promise.resolve(v.kind === "area" ? api.area(v.uid) : null).then((a) => setAreaTitle(a ? a.title : null));
+    },
+  );
 
   // strings as keys, so rows and an open to-do stay put when the list reloads
   const sectionKeys = createMemo(() => sections().map((s) => s.key));
@@ -362,12 +366,12 @@ export default function ListView() {
         <ListTitle project={project()} areaTitle={areaTitle()} />
         <Show when={tagsHere().length > 0}>
           <div class="tag-filter">
-            <button classList={{ selected: !tagFilter() }} onClick={() => setTagFilter(null)}>
+            <button class={{ selected: !tagFilter() }} onClick={() => setTagFilter(null)}>
               {t("all")}
             </button>
             <For each={tagsHere()}>
               {(tag) => (
-                <button classList={{ selected: tagFilter() === tag }} onClick={() => setTagFilter(tagFilter() === tag ? null : tag)}>
+                <button class={{ selected: tagFilter() === tag }} onClick={() => setTagFilter(tagFilter() === tag ? null : tag)}>
                   {tag}
                 </button>
               )}
@@ -379,9 +383,8 @@ export default function ListView() {
             <Show when={sectionByKey().get(key)}>
               {(section) => (
                 <section
-                  class="section"
+                  class={["section", section().header?.kind ?? "", { "has-header": !!section().header }]}
                   data-key={key}
-                  classList={{ "has-header": !!section().header, [section().header?.kind ?? ""]: !!section().header }}
                 >
                   <Show when={section().header}>{(h) => <SectionHeader header={h()} />}</Show>
                   <For each={section().items.map((i) => i.uid)}>
@@ -392,9 +395,8 @@ export default function ListView() {
                             when={item().type === "task" && editing() === uid}
                             fallback={
                               <div
-                                class="row"
+                                class={["row", { selected: selection().includes(uid) }]}
                                 data-uid={uid}
-                                classList={{ selected: selection().includes(uid) }}
                                 onMouseDown={(e) => select(uid, e)}
                                 onPointerDown={(e) => item().type === "task" && startDrag(e, item() as TaskRow)}
                                 onContextMenu={() => rowMenu(item())}

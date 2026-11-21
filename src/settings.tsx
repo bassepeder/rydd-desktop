@@ -1,5 +1,5 @@
-import { createSignal, onCleanup, onMount, Show } from "solid-js";
-import { render } from "solid-js/web";
+import { createSignal, flush, onSettled, Show } from "solid-js";
+import { render } from "@solidjs/web";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { getCurrentWindow, LogicalSize } from "@tauri-apps/api/window";
@@ -37,17 +37,18 @@ function Settings() {
   const refresh = () =>
     invoke<Status>("sync_status").then((s) => {
       setStatus(s);
+      flush();
       return fit();
     });
 
-  onMount(() => {
+  onSettled(() => {
     refresh().then(() => getCurrentWindow().show());
     const off = listen("sync-status", refresh);
     const timer = setInterval(refresh, 30000);
-    onCleanup(() => {
+    return () => {
       clearInterval(timer);
       off.then((f) => f());
-    });
+    };
   });
 
   const choose = async () => {

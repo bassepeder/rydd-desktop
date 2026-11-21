@@ -1,5 +1,5 @@
-import { createSignal, For, onCleanup, onMount, Show } from "solid-js";
-import { Portal } from "solid-js/web";
+import { createSignal, For, onSettled, Show } from "solid-js";
+import { Portal } from "@solidjs/web";
 import { invoke } from "@tauri-apps/api/core";
 import { api, When } from "./api";
 import { addDays, dayString, parseDay, shortDay, todayString } from "./format";
@@ -74,8 +74,7 @@ function Calendar(props: { onPick: (date: string) => void; selected: () => strin
       <For each={days}>
         {(d) => (
           <button
-            class="day"
-            classList={{ past: d < today, today: d === today, picked: props.selected() === d, first: d.endsWith("-01") }}
+            class={["day", { past: d < today, today: d === today, picked: props.selected() === d, first: d.endsWith("-01") }]}
             disabled={d < today}
             onClick={() => props.onPick(d)}
           >
@@ -91,21 +90,24 @@ export default function WhenPicker() {
   const [text, setText] = createSignal("");
   const [suggestions, setSuggestions] = createSignal<Suggestion[]>([]);
   const [active, setActive] = createSignal(0);
-  let input!: HTMLInputElement;
-  let box!: HTMLDivElement;
+  let input: HTMLInputElement | undefined;
+  let box: HTMLDivElement | undefined;
   const p = () => picker()!;
 
   const onDown = (e: MouseEvent) => {
-    if (!box.contains(e.target as Node)) setPicker(null);
+    if (box && !box.contains(e.target as Node)) setPicker(null);
   };
-  onMount(() => {
-    input.focus();
-    setTimeout(() => document.addEventListener("mousedown", onDown), 0);
-    const r = box.getBoundingClientRect();
-    if (r.bottom > window.innerHeight - 8) box.style.top = `${Math.max(8, window.innerHeight - r.height - 8)}px`;
-    if (r.right > window.innerWidth - 8) box.style.left = `${Math.max(8, window.innerWidth - r.width - 8)}px`;
+  onSettled(() => {
+    input?.focus();
+    const timer = setTimeout(() => document.addEventListener("mousedown", onDown), 0);
+    const r = box!.getBoundingClientRect();
+    if (r.bottom > window.innerHeight - 8) box!.style.top = `${Math.max(8, window.innerHeight - r.height - 8)}px`;
+    if (r.right > window.innerWidth - 8) box!.style.left = `${Math.max(8, window.innerWidth - r.width - 8)}px`;
+    return () => {
+      clearTimeout(timer);
+      document.removeEventListener("mousedown", onDown);
+    };
   });
-  onCleanup(() => document.removeEventListener("mousedown", onDown));
 
   const search = async (value: string) => {
     setText(value);
@@ -120,9 +122,9 @@ export default function WhenPicker() {
 
   return (
     <Portal>
-      <div class="popover when-picker" ref={box} style={{ left: `${p().x}px`, top: `${p().y}px` }}>
+      <div class="popover when-picker" ref={(el) => (box = el)} style={{ left: `${p().x}px`, top: `${p().y}px` }}>
         <input
-          ref={input}
+          ref={(el) => (input = el)}
           class="popover-search"
           autocorrect="off"
           autocapitalize="off"
@@ -168,7 +170,7 @@ export default function WhenPicker() {
           <div class="suggestions">
             <For each={suggestions()} fallback={<div class="nothing">{t("noDates")}</div>}>
               {(s, i) => (
-                <button class="option" classList={{ active: i() === active() }} onMouseEnter={() => setActive(i())} onClick={() => pick(s.choice, s.time)}>
+                <button class={["option", { active: i() === active() }]} onMouseEnter={() => setActive(i())} onClick={() => pick(s.choice, s.time)}>
                   {label(s)}
                 </button>
               )}

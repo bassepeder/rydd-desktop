@@ -1,18 +1,12 @@
-import { createEffect, For, on } from "solid-js";
+import { For } from "solid-js";
 import { api, ChecklistItem } from "./api";
 import { t } from "./i18n";
 
-export default function Checklist(props: {
-  task: string;
-  items: ChecklistItem[];
-  adding: boolean;
-  onDone: () => void;
-  reload: () => Promise<unknown>;
-}) {
-  let box!: HTMLDivElement;
+export default function Checklist(props: { task: string; items: ChecklistItem[]; reload: () => Promise<unknown> }) {
+  let box: HTMLDivElement | undefined;
   const focus = (uid: string, atEnd = true) =>
     requestAnimationFrame(() => {
-      const input = box.querySelector<HTMLInputElement>(`input[data-uid="${uid}"]`);
+      const input = box?.querySelector<HTMLInputElement>(`input[data-uid="${uid}"]`);
       input?.focus();
       if (input && atEnd) input.setSelectionRange(input.value.length, input.value.length);
     });
@@ -23,23 +17,11 @@ export default function Checklist(props: {
     focus(uid);
   };
 
-  createEffect(
-    on(
-      () => props.adding,
-      (adding) => {
-        if (!adding) return;
-        props.onDone();
-        if (props.items.length) focus(props.items[props.items.length - 1].uid);
-        else add(null);
-      },
-    ),
-  );
-
   return (
-    <div class="checklist" ref={box}>
+    <div class="checklist" ref={(el) => (box = el)}>
       <For each={props.items}>
         {(item, i) => (
-          <div class="checklist-item" classList={{ done: item.done }}>
+          <div class={["checklist-item", { done: item.done }]}>
             <span
               class="check-circle"
               onClick={() => api.itemDone(item.uid, !item.done).then(props.reload)}

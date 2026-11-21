@@ -7,8 +7,7 @@ import { ChecklistIcon, FlagIcon, MoonIcon, NotesIcon, TodayIcon } from "./icons
 export function Checkbox(props: { status: Row["status"]; onToggle: () => void; dim?: boolean }) {
   return (
     <span
-      class="checkbox"
-      classList={{ done: props.status === "COMPLETED", canceled: props.status === "CANCELED", dim: props.dim }}
+      class={["checkbox", { done: props.status === "COMPLETED", canceled: props.status === "CANCELED", dim: props.dim }]}
       onMouseDown={(e) => e.stopPropagation()}
       onClick={(e) => {
         e.stopPropagation();
@@ -49,12 +48,12 @@ export default function TaskRowView(props: {
 }) {
   const due = () => !!props.row.deadline && props.row.deadline <= todayString();
   return (
-    <div class="row-content" classList={{ finished: props.row.status !== "OPEN" }}>
+    <div class={["row-content", { finished: props.row.status !== "OPEN" }]}>
       <Checkbox status={props.row.status} onToggle={props.onToggle} />
       <div class="row-main">
         <div class="row-line">
           <WhenBadge row={props.row} view={props.view} />
-          <span class="row-title" classList={{ untitled: !props.row.title }}>
+          <span class={["row-title", { untitled: !props.row.title }]}>
             {props.row.title || t("newTodo")}
           </span>
           <Show when={props.row.hasNotes}>
@@ -70,7 +69,7 @@ export default function TaskRowView(props: {
           <For each={props.row.tags}>{(tag) => <span class="tag-pill">{tag}</span>}</For>
           <span class="spacer" />
           <Show when={props.row.deadline}>
-            <span class="row-deadline" classList={{ due: due() }}>
+            <span class={["row-deadline", { due: due() }]}>
               <FlagIcon size={12} />
               {deadlineText(props.row.deadline!)}
             </span>

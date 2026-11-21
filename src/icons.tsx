@@ -1,4 +1,4 @@
-import { JSX } from "solid-js";
+import type { JSX } from "@solidjs/web";
 
 type P = { size?: number };
 
@@ -96,18 +96,19 @@ export const AreaIcon = (p: P) =>
   );
 
 export function ProjectIcon(p: P & { progress: number; color?: string }) {
-  const size = p.size ?? 16;
   const r = 4.4;
-  const angle = Math.min(p.progress, 0.999) * 2 * Math.PI;
-  const x = 10 + r * Math.sin(angle);
-  const y = 10 - r * Math.cos(angle);
-  const large = angle > Math.PI ? 1 : 0;
-  return svg(
-    size,
-    <g style={{ color: p.color ?? "currentColor", opacity: p.color ? 1 : 0.55 }}>
-      <circle cx="10" cy="10" r="7.6" fill="none" stroke="currentColor" stroke-width="1.5" />
-      {p.progress > 0 && <path d={`M10 10V${10 - r}A${r} ${r} 0 ${large} 1 ${x} ${y}z`} fill="currentColor" />}
-    </g>,
+  const pie = () => {
+    const angle = Math.min(p.progress, 0.999) * 2 * Math.PI;
+    const large = angle > Math.PI ? 1 : 0;
+    return `M10 10V${10 - r}A${r} ${r} 0 ${large} 1 ${10 + r * Math.sin(angle)} ${10 - r * Math.cos(angle)}z`;
+  };
+  return (
+    <svg width={p.size ?? 16} height={p.size ?? 16} viewBox="0 0 20 20" aria-hidden="true">
+      <g style={{ color: p.color ?? "currentColor", opacity: p.color ? 1 : 0.55 }}>
+        <circle cx="10" cy="10" r="7.6" fill="none" stroke="currentColor" stroke-width="1.5" />
+        {p.progress > 0 && <path d={pie()} fill="currentColor" />}
+      </g>
+    </svg>
   );
 }
 

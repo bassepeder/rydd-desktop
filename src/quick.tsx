@@ -1,5 +1,5 @@
-import { createSignal, For, onMount, Show } from "solid-js";
-import { render } from "solid-js/web";
+import { createSignal, For, onSettled, Show } from "solid-js";
+import { render } from "@solidjs/web";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { getCurrentWindow, LogicalSize } from "@tauri-apps/api/window";
@@ -29,14 +29,14 @@ function Quick() {
   const [reminder, setReminder] = createSignal<string | null>(null);
   const [tags, setTags] = createSignal<string[]>([]);
   const [tagText, setTagText] = createSignal<string | null>(null);
-  let titleEl!: HTMLInputElement;
-  let box!: HTMLDivElement;
+  let titleEl: HTMLInputElement | undefined;
+  let box: HTMLDivElement | undefined;
   const win = getCurrentWindow();
 
   const fit = () =>
     requestAnimationFrame(() => {
       const pop = document.querySelector(".popover")?.getBoundingClientRect();
-      const height = Math.max(box.scrollHeight, pop ? pop.bottom + 10 : 0);
+      const height = Math.max(box?.scrollHeight ?? 132, pop ? pop.bottom + 10 : 0);
       win.setSize(new LogicalSize(560, Math.ceil(height)));
     });
 
@@ -61,13 +61,14 @@ function Quick() {
     close();
   };
 
-  onMount(() => {
-    listen("quick-shown", () => {
-      titleEl.focus();
+  onSettled(() => {
+    const off = listen("quick-shown", () => {
+      titleEl?.focus();
       fit();
     });
-    titleEl.focus();
+    titleEl?.focus();
     fit();
+    return () => off.then((f) => f());
   });
 
   const keys = (e: KeyboardEvent) => {
@@ -87,14 +88,14 @@ function Quick() {
       }
       else setDeadline(w && w.kind === "on" ? w.date : null);
       fit();
-      titleEl.focus();
+      titleEl?.focus();
     });
     fit();
   };
 
   return (
-    <div class="quick-panel" ref={box} onKeyDown={keys}>
-      <input ref={titleEl} class="quick-title" placeholder={t("newTodo")} value={title()} onInput={(e) => setTitle(e.currentTarget.value)} />
+    <div class="quick-panel" ref={(el) => (box = el)} onKeyDown={keys}>
+      <input ref={(el) => (titleEl = el)} class="quick-title" placeholder={t("newTodo")} value={title()} onInput={(e) => setTitle(e.currentTarget.value)} />
       <textarea
         class="quick-notes"
         rows={2}
@@ -121,7 +122,7 @@ function Quick() {
                   setTagText("");
                 } else if (e.key === "Enter" || e.key === "Escape") {
                   setTagText(null);
-                  titleEl.focus();
+                  titleEl?.focus();
                 }
               }}
             />

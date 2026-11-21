@@ -1,5 +1,6 @@
-import { createMemo, createSignal, For, JSX, onCleanup, onMount, Show } from "solid-js";
-import { Portal } from "solid-js/web";
+import { createMemo, createSignal, For, flush, onSettled, Show } from "solid-js";
+import { Portal } from "@solidjs/web";
+import type { JSX } from "@solidjs/web";
 import { api, Destination, Task, View } from "./api";
 import { todayString } from "./format";
 import { t, Key } from "./i18n";
@@ -49,6 +50,7 @@ function home(task: Task): View {
 async function reveal(task: Task) {
   await setView(home(task));
   setSelection([task.uid]);
+  flush();
   scrollTo(task.uid);
 }
 
@@ -124,7 +126,7 @@ export default function Finder() {
         entries: tasks().map((task) => ({
           key: `t${task.uid}`,
           label: task.title || t("newTodo"),
-          icon: <span class="finder-box" classList={{ done: task.status !== "OPEN" }} />,
+          icon: <span class={["finder-box", { done: task.status !== "OPEN" }]} />,
           sub: projects.find((p) => p.uid === task.project)?.title ?? areas.find((a) => a.uid === task.area)?.title,
           pick: () => reveal(task),
         })),
@@ -144,16 +146,16 @@ export default function Finder() {
     if (box && !box.contains(e.target as Node)) close();
   };
 
-  onMount(() => {
+  onSettled(() => {
     input?.focus();
     const len = input?.value.length ?? 0;
     input?.setSelectionRange(len, len);
     if (text()) search(text());
     const timer = setTimeout(() => document.addEventListener("mousedown", onDown), 0);
-    onCleanup(() => {
+    return () => {
       clearTimeout(timer);
       document.removeEventListener("mousedown", onDown);
-    });
+    };
   });
 
   return (
@@ -186,8 +188,7 @@ export default function Finder() {
                   <For each={group.entries}>
                     {(entry) => (
                       <button
-                        class="option"
-                        classList={{ active: flat()[active()]?.key === entry.key }}
+                        class={["option", { active: flat()[active()]?.key === entry.key }]}
                         onMouseEnter={() => setActive(flat().findIndex((x) => x.key === entry.key))}
                         onClick={() => pick(entry)}
                       >

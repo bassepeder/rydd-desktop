@@ -1,4 +1,4 @@
-import { createSignal, onCleanup, onMount, Show } from "solid-js";
+import { createSignal, onSettled, Show } from "solid-js";
 import { api, TaskDetail } from "./api";
 import { deadlineText, shortDay, todayString } from "./format";
 import { t } from "./i18n";
@@ -13,10 +13,9 @@ export default function TaskEditor(props: { uid: string }) {
   const [detail, setDetail] = createSignal<TaskDetail | null>(null);
   const [title, setTitle] = createSignal("");
   const [notes, setNotes] = createSignal("");
-  const [addingItem, setAddingItem] = createSignal(false);
   const [editingTags, setEditingTags] = createSignal(false);
-  let titleEl!: HTMLInputElement;
-  let notesEl!: HTMLTextAreaElement;
+  let titleEl: HTMLInputElement | undefined;
+  let notesEl: HTMLTextAreaElement | undefined;
   let saved = { title: "", notes: "" };
 
   const load = async () => {
@@ -26,18 +25,30 @@ export default function TaskEditor(props: { uid: string }) {
     return d;
   };
 
-  onMount(async () => {
-    const d = await load();
-    if (!d) return;
-    saved = { title: d.task.title, notes: d.task.notes };
-    setTitle(d.task.title);
-    setNotes(d.task.notes);
-    queueMicrotask(() => {
-      grow();
-      titleEl.focus();
-      titleEl.setSelectionRange(titleEl.value.length, titleEl.value.length);
+  onSettled(() => {
+    load().then((d) => {
+      if (!d) return;
+      saved = { title: d.task.title, notes: d.task.notes };
+      setTitle(d.task.title);
+      setNotes(d.task.notes);
+      requestAnimationFrame(() => {
+        grow();
+        titleEl?.focus();
+        titleEl?.setSelectionRange(titleEl.value.length, titleEl.value.length);
+      });
     });
+    return () => {
+      save();
+      if (!title().trim() && !notes().trim() && !detail()?.checklist.length) api.deleteIfBlank(props.uid);
+    };
   });
+
+  const addChecklist = async () => {
+    const items = detail()?.checklist ?? [];
+    const uid = items.length ? items[items.length - 1].uid : await api.addItem(props.uid, null, "");
+    await load();
+    requestAnimationFrame(() => document.querySelector<HTMLInputElement>(`.checklist input[data-uid="${uid}"]`)?.focus());
+  };
 
   const save = () => {
     if (title() !== saved.title) api.setTitle(props.uid, title());
@@ -45,12 +56,8 @@ export default function TaskEditor(props: { uid: string }) {
     saved = { title: title(), notes: notes() };
   };
 
-  onCleanup(() => {
-    save();
-    if (!title().trim() && !notes().trim() && !detail()?.checklist.length) api.deleteIfBlank(props.uid);
-  });
-
   const grow = () => {
+    if (!notesEl) return;
     notesEl.style.height = "auto";
     notesEl.style.height = notesEl.scrollHeight + "px";
   };
@@ -72,7 +79,7 @@ export default function TaskEditor(props: { uid: string }) {
           }}
         />
         <input
-          ref={titleEl}
+          ref={(el) => (titleEl = el)}
           value={title()}
           placeholder={t("newTodo")}
           onInput={(e) => setTitle(e.currentTarget.value)}
@@ -86,7 +93,7 @@ export default function TaskEditor(props: { uid: string }) {
         />
       </div>
       <textarea
-        ref={notesEl}
+        ref={(el) => (notesEl = el)}
         class="card-notes"
         rows={1}
         value={notes()}
@@ -103,7 +110,7 @@ export default function TaskEditor(props: { uid: string }) {
       <Show when={detail()}>
         {(d) => (
           <>
-            <Checklist task={props.uid} items={d().checklist} adding={addingItem()} onDone={() => setAddingItem(false)} reload={load} />
+            <Checklist task={props.uid} items={d().checklist} reload={load} />
             <Show when={d().tags.length || editingTags()}>
               <Tags uid={props.uid} tags={d().tags} editing={editingTags()} onDone={() => setEditingTags(false)} reload={load} />
             </Show>
@@ -128,7 +135,7 @@ export default function TaskEditor(props: { uid: string }) {
                   </span>
                 </Show>
                 <Show when={tk().deadline}>
-                  <span class="badge" classList={{ due: tk().deadline! <= today }} onClick={(e) => openPicker("deadline", [props.uid], e.currentTarget)}>
+                  <span class={["badge", { due: tk().deadline! <= today }]} onClick={(e) => openPicker("deadline", [props.uid], e.currentTarget)}>
                     <FlagIcon size={12} />
                     {t("deadlineOn", deadlineText(tk().deadline!))}
                   </span>
@@ -149,7 +156,7 @@ export default function TaskEditor(props: { uid: string }) {
             </button>
           </Show>
           <Show when={!detail()?.checklist.length}>
-            <button title={t("checklist")} onClick={() => setAddingItem(true)}>
+            <button title={t("checklist")} onClick={addChecklist}>
               <ChecklistIcon size={15} />
             </button>
           </Show>

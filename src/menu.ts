@@ -1,3 +1,4 @@
+import { flush } from "solid-js";
 import { listen } from "@tauri-apps/api/event";
 import { Menu, MenuItem, PredefinedMenuItem, Submenu } from "@tauri-apps/api/menu";
 import { api, Item, TaskRow, View } from "./api";
@@ -68,6 +69,7 @@ async function moveMenu(uids: string[]) {
 export async function rowMenu(row: Item) {
   if (!selection().includes(row.uid)) setSelection([row.uid]);
   if (editing() && editing() !== row.uid) setEditing(null);
+  flush();
   if (row.type === "project") return projectMenu(row.uid);
   const rows = selectedTasks();
   const uids = rows.map((r) => r.uid);

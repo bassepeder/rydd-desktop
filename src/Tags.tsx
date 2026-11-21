@@ -1,24 +1,18 @@
-import { createEffect, createSignal, For, on, Show } from "solid-js";
+import { createSignal, For, onSettled, Show } from "solid-js";
 import { api } from "./api";
 import { t } from "./i18n";
 
 export default function Tags(props: { uid: string; tags: string[]; editing: boolean; onDone: () => void; reload: () => Promise<unknown> }) {
   const [text, setText] = createSignal("");
   const [all, setAll] = createSignal<string[]>([]);
-  const [open, setOpen] = createSignal(false);
+  const [open, setOpen] = createSignal(() => props.editing);
   let input: HTMLInputElement | undefined;
 
-  createEffect(
-    on(
-      () => props.editing,
-      (editing) => {
-        if (!editing) return;
-        setOpen(true);
-        api.allTags().then(setAll);
-        requestAnimationFrame(() => input?.focus());
-      },
-    ),
-  );
+  onSettled(() => {
+    if (!props.editing) return;
+    api.allTags().then(setAll);
+    requestAnimationFrame(() => input?.focus());
+  });
 
   const matches = () => {
     const q = text().trim().toLowerCase();
@@ -55,7 +49,7 @@ export default function Tags(props: { uid: string; tags: string[]; editing: bool
       <Show when={open()}>
         <div class="tag-field">
           <input
-            ref={input}
+            ref={(el) => (input = el)}
             value={text()}
             autocorrect="off"
             spellcheck={false}

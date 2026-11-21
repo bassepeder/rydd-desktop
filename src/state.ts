@@ -1,4 +1,4 @@
-import { createSignal } from "solid-js";
+import { createSignal, flush } from "solid-js";
 import { listen } from "@tauri-apps/api/event";
 import { api, Item, Section, SidebarData, TaskRow, View } from "./api";
 
@@ -32,7 +32,7 @@ export async function reload() {
   if (ticket !== loading) return;
   setSidebar(side);
   setSections(list);
-  const present = new Set(items().map((i) => i.uid));
+  const present = new Set(list.flatMap((s) => s.items).map((i) => i.uid));
   setSelection((s) => s.filter((uid) => present.has(uid)));
 }
 
@@ -45,6 +45,7 @@ export function setView(v: View): Promise<void> {
   setEditing(null);
   setSelection([]);
   setViewSignal(v);
+  flush();
   return reload();
 }
 

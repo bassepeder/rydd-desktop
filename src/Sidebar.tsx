@@ -1,4 +1,5 @@
-import { For, JSX, Show } from "solid-js";
+import { For, Show } from "solid-js";
+import type { JSX } from "@solidjs/web";
 import { api, SidebarProject, View } from "./api";
 import { t, Key } from "./i18n";
 import {
@@ -49,8 +50,7 @@ function ProjectItem(props: { project: SidebarProject }) {
   const v: View = { kind: "project", uid: props.project.uid };
   return (
     <div
-      class="sidebar-item project"
-      classList={{ selected: sameView(view(), v), later: props.project.someday }}
+      class={["sidebar-item project", { selected: sameView(view(), v), later: props.project.someday }]}
       data-drop={`project:${props.project.uid}`}
       onMouseDown={() => setView(v)}
       onContextMenu={() => projectMenu(props.project.uid)}
@@ -76,8 +76,7 @@ export default function Sidebar() {
               <For each={group}>
                 {(item) => (
                   <div
-                    class="sidebar-item"
-                    classList={{ selected: view().kind === item.kind }}
+                    class={["sidebar-item", { selected: view().kind === item.kind }]}
                     data-drop={item.kind}
                     onMouseDown={() => setView({ kind: item.kind } as View)}
                   >
@@ -104,8 +103,7 @@ export default function Sidebar() {
           {(area) => (
             <div class="sidebar-group">
               <div
-                class="sidebar-item area"
-                classList={{ selected: sameView(view(), { kind: "area", uid: area.uid }) }}
+                class={["sidebar-item area", { selected: sameView(view(), { kind: "area", uid: area.uid }) }]}
                 data-drop={`area:${area.uid}`}
                 onMouseDown={() => setView({ kind: "area", uid: area.uid })}
                 onContextMenu={() => areaMenu(area.uid)}
