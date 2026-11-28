@@ -5,5 +5,6 @@ pub mod model;
 pub mod repeat;
 pub mod store;
 pub mod sync;
+mod undo;
 
 pub use store::Store;

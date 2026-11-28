@@ -20,10 +20,37 @@ fn err(e: rusqlite::Error) -> String {
 }
 
 fn write<T>(app: &AppHandle, db: &State<Db>, f: impl FnOnce(&mut Store) -> rusqlite::Result<T>) -> Res<T> {
+    let out = db.0.lock().unwrap().record(f).map_err(err)?;
+    changed(app);
+    Ok(out)
+}
+
+// not a step to undo, the text field undoes typing itself
+fn edit<T>(app: &AppHandle, db: &State<Db>, f: impl FnOnce(&mut Store) -> rusqlite::Result<T>) -> Res<T> {
     let out = f(&mut db.0.lock().unwrap()).map_err(err)?;
+    changed(app);
+    Ok(out)
+}
+
+fn changed(app: &AppHandle) {
     let _ = app.emit("changed", ());
     crate::sync::soon(app);
-    Ok(out)
+}
+
+#[tauri::command]
+pub fn undo(app: AppHandle, db: State<Db>) -> Res<()> {
+    if db.0.lock().unwrap().undo().map_err(err)? {
+        changed(&app);
+    }
+    Ok(())
+}
+
+#[tauri::command]
+pub fn redo(app: AppHandle, db: State<Db>) -> Res<()> {
+    if db.0.lock().unwrap().redo().map_err(err)? {
+        changed(&app);
+    }
+    Ok(())
 }
 
 #[tauri::command]
@@ -86,12 +113,12 @@ pub fn add_task(app: AppHandle, db: State<Db>, task: NewTask) -> Res<String> {
 
 #[tauri::command]
 pub fn set_title(app: AppHandle, db: State<Db>, uid: String, title: String) -> Res<()> {
-    write(&app, &db, |s| s.set_title(&uid, &title))
+    edit(&app, &db, |s| s.set_title(&uid, &title))
 }
 
 #[tauri::command]
 pub fn set_notes(app: AppHandle, db: State<Db>, uid: String, notes: String) -> Res<()> {
-    write(&app, &db, |s| s.set_notes(&uid, &notes))
+    edit(&app, &db, |s| s.set_notes(&uid, &notes))
 }
 
 #[tauri::command]
@@ -153,7 +180,7 @@ pub fn duplicate(app: AppHandle, db: State<Db>, uids: Vec<String>) -> Res<Vec<St
 
 #[tauri::command]
 pub fn delete_if_blank(app: AppHandle, db: State<Db>, uid: String) -> Res<bool> {
-    write(&app, &db, |s| s.delete_if_blank(&uid))
+    edit(&app, &db, |s| s.delete_if_blank(&uid))
 }
 
 #[tauri::command]
@@ -163,7 +190,7 @@ pub fn add_item(app: AppHandle, db: State<Db>, task: String, after: Option<Strin
 
 #[tauri::command]
 pub fn item_title(app: AppHandle, db: State<Db>, uid: String, title: String) -> Res<()> {
-    write(&app, &db, |s| s.set_checklist_title(&uid, &title))
+    edit(&app, &db, |s| s.set_checklist_title(&uid, &title))
 }
 
 #[tauri::command]
@@ -193,7 +220,7 @@ pub fn add_heading(app: AppHandle, db: State<Db>, project: String, title: String
 
 #[tauri::command]
 pub fn rename_heading(app: AppHandle, db: State<Db>, uid: String, title: String) -> Res<()> {
-    write(&app, &db, |s| s.rename_heading(&uid, &title))
+    edit(&app, &db, |s| s.rename_heading(&uid, &title))
 }
 
 #[tauri::command]
@@ -208,12 +235,12 @@ pub fn add_project(app: AppHandle, db: State<Db>, area: Option<String>, title: S
 
 #[tauri::command]
 pub fn project_title(app: AppHandle, db: State<Db>, uid: String, title: String) -> Res<()> {
-    write(&app, &db, |s| s.set_project_title(&uid, &title))
+    edit(&app, &db, |s| s.set_project_title(&uid, &title))
 }
 
 #[tauri::command]
 pub fn project_notes(app: AppHandle, db: State<Db>, uid: String, notes: String) -> Res<()> {
-    write(&app, &db, |s| s.set_project_notes(&uid, &notes))
+    edit(&app, &db, |s| s.set_project_notes(&uid, &notes))
 }
 
 #[tauri::command]
@@ -253,7 +280,7 @@ pub fn add_area(app: AppHandle, db: State<Db>, title: String) -> Res<String> {
 
 #[tauri::command]
 pub fn rename_area(app: AppHandle, db: State<Db>, uid: String, title: String) -> Res<()> {
-    write(&app, &db, |s| s.rename_area(&uid, &title))
+    edit(&app, &db, |s| s.rename_area(&uid, &title))
 }
 
 #[tauri::command]

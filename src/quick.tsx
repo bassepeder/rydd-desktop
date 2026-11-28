@@ -8,6 +8,7 @@ import { deadlineText, shortDay } from "./format";
 import { t } from "./i18n";
 import { CalendarIcon, FlagIcon, InboxIcon, MoonIcon, SomedayIcon, TagIcon, TodayIcon } from "./icons";
 import WhenPicker, { openPicker, picker } from "./WhenPicker";
+import { followUndo } from "./undo";
 import "./styles/base.scss";
 import "./styles/popover.scss";
 import "./styles/quick.scss";
@@ -16,6 +17,7 @@ if (navigator.userAgent.includes("Mac")) document.documentElement.classList.add(
 if ((window as any).__RYDD_GLASS__) document.documentElement.classList.add("glass");
 invoke<string | null>("accent_color").then((rgb) => rgb && document.documentElement.style.setProperty("--accent-rgb", rgb));
 document.addEventListener("contextmenu", (e) => e.preventDefault());
+followUndo(false);
 
 function whenLabel(w: When) {
   return w.kind === "today" ? t("today") : w.kind === "evening" ? t("thisEvening") : w.kind === "someday" ? t("someday") : shortDay(w.date);

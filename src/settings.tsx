@@ -4,6 +4,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { getCurrentWindow, LogicalSize } from "@tauri-apps/api/window";
 import { locale, t } from "./i18n";
+import { followUndo } from "./undo";
 import "./styles/base.scss";
 import "./styles/settings.scss";
 
@@ -12,6 +13,7 @@ type Status = { folder: string | null; last: number | null; error: string | null
 if (navigator.userAgent.includes("Mac")) document.documentElement.classList.add("mac");
 if ((window as any).__RYDD_GLASS__) document.documentElement.classList.add("glass");
 document.addEventListener("contextmenu", (e) => e.preventDefault());
+followUndo(false);
 invoke<string | null>("accent_color").then((rgb) => rgb && document.documentElement.style.setProperty("--accent-rgb", rgb));
 
 function ago(ms: number) {

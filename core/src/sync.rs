@@ -595,6 +595,7 @@ impl Store {
 
     // parents first
     pub fn apply(&self, m: &Merge) -> Result<()> {
+        self.forget_history();
         let c = &self.conn;
         for (from, to) in &m.rename_tags {
             c.execute("UPDATE tags SET uid = ?2 WHERE uid = ?1", params![from, to])?;

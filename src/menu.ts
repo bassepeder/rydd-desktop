@@ -7,6 +7,7 @@ import { t } from "./i18n";
 import { newArea, newProject } from "./Sidebar";
 import { openPicker } from "./WhenPicker";
 import { setFinder } from "./Finder";
+import { followUndo } from "./undo";
 import { editing, selection, setEditing, setSelection, setView, sidebar, view } from "./state";
 
 const go: Record<string, View> = {
@@ -51,6 +52,7 @@ listen<string>("menu", (e) => {
   if (go[e.payload]) return setView(go[e.payload]);
   actions[e.payload]?.();
 });
+followUndo(true);
 
 const item = (text: string, action: () => unknown, enabled = true) => MenuItem.new({ text, action, enabled });
 const sep = () => PredefinedMenuItem.new({ item: "Separator" });

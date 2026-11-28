@@ -93,6 +93,8 @@ pub fn run() {
             empty_trash,
             duplicate,
             delete_if_blank,
+            undo,
+            redo,
             add_item,
             item_title,
             item_done,

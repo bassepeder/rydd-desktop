@@ -1,9 +1,11 @@
 use crate::db;
 use crate::model::*;
 use crate::repeat::{derived_uid, RepeatRule};
+use crate::undo::{self, History};
 use chrono::NaiveDate;
 use rusqlite::{Connection, OptionalExtension, Row, params};
 use serde::Serialize;
+use std::cell::RefCell;
 use std::collections::HashMap;
 use std::path::Path;
 
@@ -11,6 +13,7 @@ pub type Result<T> = rusqlite::Result<T>;
 
 pub struct Store {
     pub(crate) conn: Connection,
+    pub(crate) history: RefCell<History>,
 }
 
 const TASK_COLS: &str = "uid, title, notes, start, start_date, evening, deadline, project, heading, area, \
@@ -101,13 +104,18 @@ pub struct Snapshot {
 
 impl Store {
     pub fn open(path: &Path) -> Result<Store> {
-        let store = Store { conn: db::open(path)? };
+        let store = Store::new(db::open(path)?)?;
         store.tidy()?;
         Ok(store)
     }
 
     pub fn in_memory() -> Result<Store> {
-        Ok(Store { conn: db::in_memory()? })
+        Store::new(db::in_memory()?)
+    }
+
+    fn new(conn: Connection) -> Result<Store> {
+        undo::setup(&conn)?;
+        Ok(Store { conn, history: RefCell::default() })
     }
 
     fn tidy(&self) -> Result<()> {
@@ -863,6 +871,7 @@ impl Store {
 
     // no tombstones either, or the deletions would spread to the other devices
     pub fn clear_for_sync(&mut self) -> Result<()> {
+        self.forget_history();
         self.transaction(|s| {
             s.conn.execute_batch(
                 "DELETE FROM task_tags; DELETE FROM checklist; DELETE FROM tasks; DELETE FROM headings;

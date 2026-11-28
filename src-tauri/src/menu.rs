@@ -45,8 +45,9 @@ pub fn build(app: &AppHandle, norwegian: bool) -> tauri::Result<Menu<Wry>> {
         tr("Edit", "Rediger"),
         true,
         &[
-            &PredefinedMenuItem::undo(app, Some(tr("Undo", "Angre")))?,
-            &PredefinedMenuItem::redo(app, Some(tr("Redo", "Gjør om")))?,
+            // not the system ones, which only know about text fields
+            &item("undo", tr("Undo", "Angre"), Some("CmdOrCtrl+Z"))?,
+            &item("redo", tr("Redo", "Gjør om"), Some("CmdOrCtrl+Shift+Z"))?,
             &sep()?,
             &PredefinedMenuItem::cut(app, Some(tr("Cut", "Klipp ut")))?,
             &PredefinedMenuItem::copy(app, Some(tr("Copy", "Kopier")))?,
