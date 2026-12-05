@@ -204,6 +204,18 @@ mod tests {
     }
 
     #[test]
+    fn dragging_several_to_dos_is_one_step() {
+        let mut s = Store::in_memory().unwrap();
+        let a = add(&mut s, "A");
+        let b = add(&mut s, "B");
+        let before = (s.task(&a).unwrap().unwrap().sort_order, s.task(&b).unwrap().unwrap().sort_order);
+        s.record(|s| s.reorder(&[(a.clone(), 10.0), (b.clone(), 11.0)], false, None, None)).unwrap();
+        assert_eq!(s.task(&b).unwrap().unwrap().sort_order, 11.0);
+        s.undo().unwrap();
+        assert_eq!((s.task(&a).unwrap().unwrap().sort_order, s.task(&b).unwrap().unwrap().sort_order), before);
+    }
+
+    #[test]
     fn a_step_with_nothing_left_to_undo_is_skipped() {
         let mut s = Store::in_memory().unwrap();
         let a = add(&mut s, "Stretch");

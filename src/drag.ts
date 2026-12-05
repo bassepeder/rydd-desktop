@@ -1,3 +1,4 @@
+import { flush } from "solid-js";
 import { api, Section, TaskRow, When } from "./api";
 import { selectedTasks } from "./actions";
 import { sections, setSelection, view } from "./state";
@@ -19,6 +20,7 @@ export function startDrag(e: PointerEvent, row: TaskRow) {
   let scrollTimer = 0;
   let lastY = startY;
   const from = sections().find((s) => s.items.some((i) => i.uid === row.uid));
+  let moving: string[] = [];
 
   const begin = () => {
     const r = source.getBoundingClientRect();
@@ -27,12 +29,23 @@ export function startDrag(e: PointerEvent, row: TaskRow) {
     ghost.style.width = `${r.width}px`;
     ghost.style.left = `${r.left}px`;
     ghost.style.top = `${r.top}px`;
+    if (!selectedTasks().some((t) => t.uid === row.uid)) setSelection([row.uid]);
+    flush();
+    moving = selectedTasks().map((t) => t.uid);
+    if (moving.length > 1) {
+      const count = document.createElement("span");
+      count.className = "drag-count";
+      count.textContent = String(moving.length);
+      ghost.appendChild(count);
+      ghost.classList.add("many");
+    }
     document.body.appendChild(ghost);
-    source.classList.add("dragging");
+    for (const el of scroller.querySelectorAll<HTMLElement>(".row[data-uid]")) {
+      if (moving.includes(el.dataset.uid!)) el.classList.add("dragging");
+    }
     line = document.createElement("div");
     line.className = "drop-line";
     scroller.appendChild(line);
-    if (!selectedTasks().some((t) => t.uid === row.uid)) setSelection([row.uid]);
   };
 
   const findTarget = (x: number, y: number): Target | null => {
@@ -110,17 +123,15 @@ export function startDrag(e: PointerEvent, row: TaskRow) {
     ghost.remove();
     line?.remove();
     lit?.classList.remove("drop-target");
-    source.classList.remove("dragging");
-    if (target) drop(row, target);
+    for (const el of scroller.querySelectorAll(".row.dragging")) el.classList.remove("dragging");
+    if (target) drop(moving, target);
   };
 
   window.addEventListener("pointermove", move);
   window.addEventListener("pointerup", end);
 }
 
-async function drop(row: TaskRow, target: Target) {
-  const uids = selectedTasks().map((t) => t.uid);
-  const all = uids.includes(row.uid) ? uids : [row.uid];
+async function drop(all: string[], target: Target) {
   if (target.kind === "sidebar") {
     const [kind, uid] = target.drop.split(":");
     const when: Record<string, When | null> = { today: { kind: "today" }, anytime: null, someday: { kind: "someday" } };
@@ -133,17 +144,18 @@ async function drop(row: TaskRow, target: Target) {
   }
   const v = view().kind;
   const list = target.section.items.filter((i): i is TaskRow => i.type === "task");
-  const index = target.index;
-  const before = list.slice(0, index).filter((r) => r.uid !== row.uid);
-  const after = list.slice(index).filter((r) => r.uid !== row.uid);
-  const prev = before[before.length - 1];
-  const next = after[0];
-  const order = prev && next ? (prev.order + next.order) / 2 : prev ? prev.order + 1 : next ? next.order - 1 : row.order;
+  const before = list.slice(0, target.index).filter((r) => !all.includes(r.uid));
+  const after = list.slice(target.index).filter((r) => !all.includes(r.uid));
+  const prev = before[before.length - 1]?.order;
+  const next = after[0]?.order;
+  const n = all.length;
+  const orders = all.map((uid, i): [string, number] => [
+    uid,
+    prev !== undefined && next !== undefined ? prev + ((next - prev) * (i + 1)) / (n + 1) : prev !== undefined ? prev + i + 1 : next !== undefined ? next - (n - i) : i,
+  ]);
   const header = target.section.header;
-  if (v === "today") return api.reorder(row.uid, order, true, header?.kind === "evening");
-  if (v === "project") return api.reorder(row.uid, order, false, undefined, header?.kind === "heading" ? header.uid : null);
-  if (v === "upcoming" && header?.kind === "day" && header.date !== row.startDate) {
-    await api.schedule([row.uid], { kind: "on", date: header.date });
-  }
-  return api.reorder(row.uid, order, false);
+  if (v === "today") return api.reorder(orders, true, header?.kind === "evening");
+  if (v === "project") return api.reorder(orders, false, undefined, header?.kind === "heading" ? header.uid : null);
+  const day = v === "upcoming" && header?.kind === "day" ? header.date : undefined;
+  return api.reorder(orders, false, undefined, undefined, day);
 }

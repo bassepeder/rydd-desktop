@@ -148,14 +148,20 @@ pub fn move_tasks(app: AppHandle, db: State<Db>, uids: Vec<String>, destination:
 pub fn reorder(
     app: AppHandle,
     db: State<Db>,
-    uid: String,
-    order: f64,
+    orders: Vec<(String, f64)>,
     in_today: bool,
     evening: Option<bool>,
     heading: Option<String>,
     set_heading: bool,
+    date: Option<NaiveDate>,
 ) -> Res<()> {
-    write(&app, &db, |s| s.reorder(&uid, order, in_today, evening, set_heading.then_some(heading)))
+    write(&app, &db, |s| {
+        if let Some(date) = date {
+            let uids: Vec<String> = orders.iter().map(|(uid, _)| uid.clone()).collect();
+            s.schedule(&uids, Some(When::On { date }), today())?;
+        }
+        s.reorder(&orders, in_today, evening, set_heading.then_some(heading))
+    })
 }
 
 #[tauri::command]

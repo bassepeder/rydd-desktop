@@ -149,8 +149,8 @@ export const api = {
   setDeadline: (uids: string[], deadline: string | null) => invoke("set_deadline", { uids, deadline }),
   setStatus: (uids: string[], status: Status) => invoke("set_status", { uids, status }),
   moveTasks: (uids: string[], destination: Destination) => invoke("move_tasks", { uids, destination }),
-  reorder: (uid: string, order: number, inToday: boolean, evening?: boolean, heading?: string | null) =>
-    invoke("reorder", { uid, order, inToday, evening, heading: heading ?? null, setHeading: heading !== undefined }),
+  reorder: (orders: [string, number][], inToday: boolean, evening?: boolean, heading?: string | null, date?: string) =>
+    invoke("reorder", { orders, inToday, evening, heading: heading ?? null, setHeading: heading !== undefined, date: date ?? null }),
   trash: (uids: string[]) => invoke("trash", { uids }),
   restore: (uids: string[]) => invoke("restore", { uids }),
   emptyTrash: () => invoke("empty_trash"),

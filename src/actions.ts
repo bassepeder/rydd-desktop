@@ -97,5 +97,5 @@ export function moveSelected(step: number) {
   if (!target) return;
   const beyond = list[i + step * 2];
   const order = beyond ? (target.order + beyond.order) / 2 : target.order + step;
-  api.reorder(row.uid, order, view().kind === "today");
+  api.reorder([[row.uid, order]], view().kind === "today");
 }

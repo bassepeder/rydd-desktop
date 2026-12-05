@@ -562,16 +562,19 @@ impl Store {
         })
     }
 
-    pub fn reorder(&self, uid: &str, order: f64, in_today: bool, evening: Option<bool>, heading: Option<Option<String>>) -> Result<()> {
-        self.edit(&[uid.to_string()], |t| {
-            if in_today { t.today_order = order } else { t.sort_order = order }
-            if let Some(e) = evening {
-                t.evening = e;
-            }
-            if let Some(h) = &heading {
-                t.heading = h.clone();
-            }
-        })
+    pub fn reorder(&self, orders: &[(String, f64)], in_today: bool, evening: Option<bool>, heading: Option<Option<String>>) -> Result<()> {
+        for (uid, order) in orders {
+            self.edit(&[uid.clone()], |t| {
+                if in_today { t.today_order = *order } else { t.sort_order = *order }
+                if let Some(e) = evening {
+                    t.evening = e;
+                }
+                if let Some(h) = &heading {
+                    t.heading = h.clone();
+                }
+            })?;
+        }
+        Ok(())
     }
 
     pub fn trash(&self, uids: &[String]) -> Result<()> {

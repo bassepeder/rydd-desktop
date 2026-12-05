@@ -330,6 +330,28 @@
   box-shadow: var(--card-shadow);
   opacity: 0.94;
   margin: 0;
+
+  &.many {
+    box-shadow: 4px 4px 0 -1px var(--card), 4px 4px 0 -0.5px var(--separator), var(--card-shadow);
+  }
+
+  .drag-count {
+    position: absolute;
+    top: -8px;
+    right: -8px;
+    min-width: 20px;
+    height: 20px;
+    padding: 0 6px;
+    box-sizing: border-box;
+    border-radius: 10px;
+    background: var(--red);
+    color: #fff;
+    font-size: 12px;
+    font-weight: 600;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
 }
 
 .row.dragging {
