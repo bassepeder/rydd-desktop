@@ -127,3 +127,9 @@ html.floating .sidebar-scroll {
 html.floating main {
   box-shadow: none;
 }
+
+.local-icon {
+  display: inline-flex;
+  flex: none;
+  color: var(--text-3);
+}

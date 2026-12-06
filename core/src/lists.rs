@@ -389,6 +389,7 @@ pub struct SidebarProject {
     pub title: String,
     pub progress: f32,
     pub someday: bool,
+    pub local: bool,
 }
 
 #[derive(Clone, Debug, Serialize)]
@@ -397,6 +398,7 @@ pub struct SidebarArea {
     pub uid: String,
     pub title: String,
     pub collapsed: bool,
+    pub local: bool,
     pub projects: Vec<SidebarProject>,
 }
 
@@ -418,6 +420,7 @@ pub fn sidebar(s: &Snapshot, today: NaiveDate) -> Sidebar {
         title: p.title.clone(),
         progress: s.progress_of(&p.uid),
         someday: p.start == Start::Someday || p.start_date.is_some_and(|d| d > today),
+        local: p.local,
     };
     Sidebar {
         inbox: open().filter(|t| t.start == Start::Inbox && t.project.is_none() && t.area.is_none()).count(),
@@ -431,6 +434,7 @@ pub fn sidebar(s: &Snapshot, today: NaiveDate) -> Sidebar {
                 uid: a.uid.clone(),
                 title: a.title.clone(),
                 collapsed: a.collapsed,
+                local: a.local,
                 projects: s.projects.iter().filter(|p| p.area.as_deref() == Some(&a.uid)).map(project).collect(),
             })
             .collect(),

@@ -125,6 +125,14 @@ fn sync_schema() -> String {
     sql
 }
 
+// what has been in a sync file, so only those deletions need to go out
+const LOCAL: &str = "
+ALTER TABLE areas ADD COLUMN local INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE projects ADD COLUMN local INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE tasks ADD COLUMN local INTEGER NOT NULL DEFAULT 0;
+CREATE TABLE synced (kind TEXT NOT NULL, uid TEXT NOT NULL, PRIMARY KEY (kind, uid));
+";
+
 pub fn open(path: &Path) -> rusqlite::Result<Connection> {
     let conn = Connection::open(path)?;
     conn.pragma_update(None, "journal_mode", "WAL")?;
@@ -138,7 +146,7 @@ pub fn in_memory() -> rusqlite::Result<Connection> {
 fn prepare(mut conn: Connection) -> rusqlite::Result<Connection> {
     conn.pragma_update(None, "foreign_keys", true)?;
     let version: i64 = conn.pragma_query_value(None, "user_version", |r| r.get(0))?;
-    let migrations = [SCHEMA.to_string(), sync_schema()];
+    let migrations = [SCHEMA.to_string(), sync_schema(), LOCAL.to_string()];
     let tx = conn.transaction()?;
     for (i, sql) in migrations.iter().enumerate().skip(version as usize) {
         tx.execute_batch(sql)?;

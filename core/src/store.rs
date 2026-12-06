@@ -20,7 +20,7 @@ const TASK_COLS: &str = "uid, title, notes, start, start_date, evening, deadline
     status, completed_at, trashed_at, sort_order, today_order, created_at, reminder, repeat, repeated_from";
 
 const PROJECT_COLS: &str =
-    "uid, title, notes, area, start, start_date, deadline, status, completed_at, trashed_at, sort_order, created_at";
+    "uid, title, notes, area, start, start_date, deadline, status, completed_at, trashed_at, sort_order, created_at, local";
 
 fn task_row(r: &Row) -> Result<Task> {
     Ok(Task {
@@ -60,6 +60,7 @@ fn project_row(r: &Row) -> Result<Project> {
         trashed_at: r.get(9)?,
         sort_order: r.get(10)?,
         created_at: r.get(11)?,
+        local: r.get(12)?,
     })
 }
 
@@ -166,8 +167,8 @@ impl Store {
     }
 
     pub fn areas(&self) -> Result<Vec<Area>> {
-        let mut stmt = self.conn.prepare("SELECT uid, title, sort_order, collapsed FROM areas ORDER BY sort_order")?;
-        stmt.query_map([], |r| Ok(Area { uid: r.get(0)?, title: r.get(1)?, sort_order: r.get(2)?, collapsed: r.get(3)? }))?
+        let mut stmt = self.conn.prepare("SELECT uid, title, sort_order, collapsed, local FROM areas ORDER BY sort_order")?;
+        stmt.query_map([], |r| Ok(Area { uid: r.get(0)?, title: r.get(1)?, sort_order: r.get(2)?, collapsed: r.get(3)?, local: r.get(4)? }))?
             .collect()
     }
 
@@ -556,8 +557,10 @@ impl Store {
                 if let Some(mut t) = s.task(uid)? {
                     s.place(&mut t, destination)?;
                     s.update(&t)?;
+                    s.conn.execute("UPDATE tasks SET local = 0 WHERE uid = ?1 AND local = 1", [uid])?;
                 }
             }
+            s.settle_local()?;
             Ok(())
         })
     }
@@ -770,7 +773,7 @@ impl Store {
         if let Some(o) = order {
             self.conn.execute("UPDATE projects SET sort_order = ?2 WHERE uid = ?1", params![uid, o])?;
         }
-        Ok(())
+        self.settle_local()
     }
 
     pub fn schedule_project(&self, uid: &str, choice: Option<When>, today: NaiveDate) -> Result<()> {
@@ -861,6 +864,9 @@ impl Store {
     pub fn delete_area(&mut self, uid: &str) -> Result<()> {
         let now = now_millis();
         self.transaction(|s| {
+            // what was in a local area stays local without it
+            s.conn.execute("UPDATE projects SET local = 1 WHERE area IN (SELECT uid FROM areas WHERE uid = ?1 AND local = 1)", [uid])?;
+            s.conn.execute("UPDATE tasks SET local = 1 WHERE area IN (SELECT uid FROM areas WHERE uid = ?1 AND local = 1)", [uid])?;
             s.conn.execute("UPDATE tasks SET trashed_at = ?2 WHERE area = ?1 AND trashed_at IS NULL", params![uid, now])?;
             s.conn.execute(
                 "UPDATE tasks SET trashed_at = ?2 WHERE project IN (SELECT uid FROM projects WHERE area = ?1) AND trashed_at IS NULL",
@@ -878,7 +884,7 @@ impl Store {
         self.transaction(|s| {
             s.conn.execute_batch(
                 "DELETE FROM task_tags; DELETE FROM checklist; DELETE FROM tasks; DELETE FROM headings;
-                 DELETE FROM projects; DELETE FROM areas; DELETE FROM tags; DELETE FROM tombstones;",
+                 DELETE FROM projects; DELETE FROM areas; DELETE FROM tags; DELETE FROM tombstones; DELETE FROM synced;",
             )
         })
     }

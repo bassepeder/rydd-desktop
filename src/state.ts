@@ -1,3 +1,4 @@
+import { t } from "./i18n";
 import { createSignal, flush } from "solid-js";
 import { listen } from "@tauri-apps/api/event";
 import { api, Item, Section, SidebarData, TaskRow, View } from "./api";
@@ -11,6 +12,20 @@ export const [showLater, setShowLater] = createSignal(false);
 export const [showLogged, setShowLogged] = createSignal(false);
 export const [windowFocused, setWindowFocused] = createSignal(document.hasFocus());
 export const [tagFilter, setTagFilter] = createSignal<string | null>(null);
+
+// "own" when the list itself is set to stay here, "area" when it's in an area that is
+export function localness(kind: "project" | "area", uid: string): "own" | "area" | null {
+  const side = sidebar();
+  if (!side) return null;
+  if (kind === "area") return side.areas.find((a) => a.uid === uid)?.local ? "own" : null;
+  if (side.projects.find((p) => p.uid === uid)?.local) return "own";
+  const area = side.areas.find((a) => a.projects.some((p) => p.uid === uid));
+  if (area?.projects.find((p) => p.uid === uid)?.local) return "own";
+  return area?.local ? "area" : null;
+}
+
+export const keepLabel = () => t(document.documentElement.classList.contains("mac") ? "keepOnMac" : "keepOnComputer");
+export const onlyHereLabel = () => t(document.documentElement.classList.contains("mac") ? "onlyOnMac" : "onlyOnComputer");
 
 // ticked off here, they stay until the list is left
 let kept: string[] = [];

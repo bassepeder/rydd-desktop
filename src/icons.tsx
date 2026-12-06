@@ -116,6 +116,7 @@ const line = (d: string, size: number, width = 1.4) =>
   svg(size, <path d={d} fill="none" stroke="currentColor" stroke-width={width} stroke-linecap="round" stroke-linejoin="round" />);
 
 export const PlusIcon = (p: P) => line("M10 4v12M4 10h12", p.size ?? 16, 1.5);
+export const LaptopIcon = (p: P) => line("M5 5h10v7.5H5zM2.5 15.5h15", p.size ?? 14, 1.3);
 export const MoonIcon = (p: P) =>
   svg(p.size ?? 14, <path d="M15.5 12.6A6.6 6.6 0 0 1 7.4 4.5a6.6 6.6 0 1 0 8.1 8.1z" fill="#6a8fd8" />);
 export const FlagIcon = (p: P) => line("M5 17V3.5M5 4h8.5l-1.8 3.2L13.5 10.4H5", p.size ?? 14);

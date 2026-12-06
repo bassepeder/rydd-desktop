@@ -1,6 +1,7 @@
 pub mod dates;
 pub mod db;
 pub mod lists;
+mod local;
 pub mod model;
 pub mod repeat;
 pub mod store;

@@ -1,6 +1,6 @@
 import { flush } from "solid-js";
 import { listen } from "@tauri-apps/api/event";
-import { Menu, MenuItem, PredefinedMenuItem, Submenu } from "@tauri-apps/api/menu";
+import { CheckMenuItem, Menu, MenuItem, PredefinedMenuItem, Submenu } from "@tauri-apps/api/menu";
 import { api, Item, TaskRow, View } from "./api";
 import { complete, duplicateSelected, moveSelectedTo, newTodo, pickWhen, schedule, selectedTasks, trashSelected } from "./actions";
 import { t } from "./i18n";
@@ -8,7 +8,7 @@ import { newArea, newProject } from "./Sidebar";
 import { openPicker } from "./WhenPicker";
 import { setFinder } from "./Finder";
 import { followUndo } from "./undo";
-import { editing, selection, setEditing, setSelection, setView, sidebar, view } from "./state";
+import { editing, selection, setEditing, setSelection, setView, sidebar, view, localness, keepLabel } from "./state";
 
 const go: Record<string, View> = {
   "go-inbox": { kind: "inbox" },
@@ -120,6 +120,13 @@ export async function projectMenu(uid: string) {
         ],
       }),
       await sep(),
+      await CheckMenuItem.new({
+        text: keepLabel(),
+        checked: localness("project", uid) !== null,
+        enabled: localness("project", uid) !== "area",
+        action: () => api.setProjectLocal(uid, localness("project", uid) === null),
+      }),
+      await sep(),
       await item(t("deleteProject"), async () => {
         await api.trashProject(uid);
         if (view().kind === "project") setView({ kind: "anytime" });
@@ -133,6 +140,12 @@ export async function areaMenu(uid: string) {
   const menu = await Menu.new({
     items: [
       await item(t("newProject"), () => newProject(uid)),
+      await sep(),
+      await CheckMenuItem.new({
+        text: keepLabel(),
+        checked: localness("area", uid) !== null,
+        action: () => api.setAreaLocal(uid, localness("area", uid) === null),
+      }),
       await sep(),
       await item(t("deleteArea"), async () => {
         await api.deleteArea(uid);

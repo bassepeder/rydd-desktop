@@ -6,16 +6,17 @@ import {
   AnytimeIcon,
   AreaIcon,
   InboxIcon,
+  LaptopIcon,
   LogbookIcon,
   PlusIcon,
-  SlidersIcon,
   ProjectIcon,
+  SlidersIcon,
   SomedayIcon,
   TodayIcon,
   TrashIcon,
   UpcomingIcon,
 } from "./icons";
-import { sameView, setView, sidebar, view } from "./state";
+import { onlyHereLabel, sameView, setView, sidebar, view } from "./state";
 import { areaMenu, newListMenu, projectMenu } from "./menu";
 
 type Builtin = { kind: View["kind"]; key: Key; icon: (p: { size?: number }) => JSX.Element };
@@ -57,6 +58,11 @@ function ProjectItem(props: { project: SidebarProject }) {
     >
       <ProjectIcon progress={props.project.progress} size={16} />
       <span class="label">{props.project.title || t("newProject")}</span>
+      <Show when={props.project.local}>
+        <span class="local-icon" title={onlyHereLabel()}>
+          <LaptopIcon size={13} />
+        </span>
+      </Show>
     </div>
   );
 }
@@ -110,6 +116,11 @@ export default function Sidebar() {
               >
                 <AreaIcon size={17} />
                 <span class="label">{area.title || t("newArea")}</span>
+                <Show when={area.local}>
+                  <span class="local-icon" title={onlyHereLabel()}>
+                    <LaptopIcon size={13} />
+                  </span>
+                </Show>
               </div>
               <For each={area.projects}>{(p) => <ProjectItem project={p} />}</For>
             </div>

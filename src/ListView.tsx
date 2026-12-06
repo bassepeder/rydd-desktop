@@ -9,13 +9,14 @@ import {
   ArrowIcon,
   CalendarIcon,
   HeadingIcon,
-  SearchIcon,
   InboxIcon,
+  LaptopIcon,
   LogbookIcon,
   MoonIcon,
   MoreIcon,
   PlusIcon,
   ProjectIcon,
+  SearchIcon,
   SomedayIcon,
   TodayIcon,
   TrashIcon,
@@ -25,6 +26,8 @@ import {
   editing,
   items,
   keep,
+  localness,
+  onlyHereLabel,
   reload,
   sections,
   selection,
@@ -33,10 +36,10 @@ import {
   setShowLater,
   setShowLogged,
   setTagFilter,
-  tagFilter,
-  taskRows,
   setView,
   sidebar,
+  tagFilter,
+  taskRows,
   view,
 } from "./state";
 import TaskRowView from "./TaskRow";
@@ -300,6 +303,11 @@ function ListTitle(props: { project: Project | null; areaTitle: string | null })
               if (e.key === "Enter" || e.key === "Escape") e.currentTarget.blur();
             }}
           />
+          <Show when={v().kind !== "project" && v().kind !== "area" ? false : localness(v().kind as "project" | "area", (v() as { uid: string }).uid)}>
+            <span class="local-icon" title={onlyHereLabel()}>
+              <LaptopIcon size={17} />
+            </span>
+          </Show>
           <button
             class="more"
             onClick={() => {

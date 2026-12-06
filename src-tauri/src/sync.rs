@@ -89,7 +89,9 @@ fn run_in(app: &AppHandle, folder: &Path) -> Result<(), String> {
                 if !m.is_empty() {
                     s.apply(&m)?;
                 }
-                Ok((s.sync_content()?, !m.is_empty()))
+                let content = s.export_content()?;
+                s.mark_synced(&content)?;
+                Ok((content, !m.is_empty()))
             })
             .map_err(|e| e.to_string())?
     };

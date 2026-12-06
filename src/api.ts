@@ -71,8 +71,8 @@ export type Header =
 
 export type Section = { key: string; header: Header | null; items: Item[] };
 
-export type SidebarProject = { uid: string; title: string; progress: number; someday: boolean };
-export type SidebarArea = { uid: string; title: string; collapsed: boolean; projects: SidebarProject[] };
+export type SidebarProject = { uid: string; title: string; progress: number; someday: boolean; local: boolean };
+export type SidebarArea = { uid: string; title: string; collapsed: boolean; local: boolean; projects: SidebarProject[] };
 export type SidebarData = {
   inbox: number;
   today: number;
@@ -115,9 +115,10 @@ export type Project = {
   startDate: string | null;
   deadline: string | null;
   status: Status;
+  local: boolean;
 };
 
-export type Area = { uid: string; title: string };
+export type Area = { uid: string; title: string; local: boolean };
 
 export type NewTask = {
   title?: string;
@@ -177,6 +178,8 @@ export const api = {
   addArea: (title: string) => invoke<string>("add_area", { title }),
   renameArea: (uid: string, title: string) => invoke("rename_area", { uid, title }),
   deleteArea: (uid: string) => invoke("delete_area", { uid }),
+  setAreaLocal: (uid: string, local: boolean) => invoke("set_area_local", { uid, local }),
+  setProjectLocal: (uid: string, local: boolean) => invoke("set_project_local", { uid, local }),
   moveArea: (uid: string, order: number) => invoke("move_area", { uid, order }),
   setting: (key: string) => invoke<string | null>("setting", { key }),
   setSetting: (key: string, value: string) => invoke("set_setting", { key, value }),

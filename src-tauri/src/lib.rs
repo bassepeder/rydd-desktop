@@ -114,6 +114,8 @@ pub fn run() {
             restore_project,
             move_project,
             add_area,
+            set_area_local,
+            set_project_local,
             rename_area,
             delete_area,
             move_area,

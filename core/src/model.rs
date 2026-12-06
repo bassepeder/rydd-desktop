@@ -152,6 +152,8 @@ pub struct Project {
     pub trashed_at: Option<i64>,
     pub sort_order: f64,
     pub created_at: i64,
+    #[serde(default)]
+    pub local: bool,
 }
 
 impl Project {
@@ -167,6 +169,8 @@ pub struct Area {
     pub title: String,
     pub sort_order: f64,
     pub collapsed: bool,
+    #[serde(default)]
+    pub local: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]

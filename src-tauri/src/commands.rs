@@ -280,6 +280,16 @@ pub fn move_project(app: AppHandle, db: State<Db>, uid: String, area: Option<Str
 }
 
 #[tauri::command]
+pub fn set_area_local(app: AppHandle, db: State<Db>, uid: String, local: bool) -> Res<()> {
+    write(&app, &db, |s| s.set_area_local(&uid, local))
+}
+
+#[tauri::command]
+pub fn set_project_local(app: AppHandle, db: State<Db>, uid: String, local: bool) -> Res<()> {
+    write(&app, &db, |s| s.set_project_local(&uid, local))
+}
+
+#[tauri::command]
 pub fn add_area(app: AppHandle, db: State<Db>, title: String) -> Res<String> {
     write(&app, &db, |s| s.add_area(&title))
 }
