@@ -11,7 +11,7 @@ Things 3 is my favourite to-do app, but it only runs on Apple's devices. I want 
 
 Rydd means "tidy up" in Norwegian.
 
-It's made with Tauri. The data and the logic live in Rust and the window is a web view with Solid on top. I use a Mac, so that's where it gets the most care. It should build on Windows and Linux too, but I haven't tried.
+It's made with Tauri. The data and the logic live in Rust and the window is a web view with Solid on top. I use a Mac, so that's where it gets the most care. There are Windows and Linux builds too, but I don't use those myself.
 
 ## What it does
 
@@ -25,6 +25,13 @@ It's made with Tauri. The data and the logic live in Rust and the window is a we
 - Areas and projects you can keep on one computer, out of the sync
 - Issues and pull requests from GitHub and GitLab as to-dos, showing whether they're open, closed or merged
 - English and Norwegian, light and dark mode
+
+## Download
+
+The builds for macOS, Windows and Linux are on the [releases page](../../releases). They aren't signed, so the first time you open Rydd:
+
+- On a Mac, macOS says it can't check the app. Open System Settings, go to Privacy & Security and click Open Anyway.
+- On Windows, SmartScreen warns you about it. Click More info, then Run anyway.
 
 ## Syncing
 
