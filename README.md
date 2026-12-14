@@ -2,6 +2,11 @@
 
 A to-do app for the desktop, heavily inspired by Things 3.
 
+<p align="center">
+  <img src="docs/screenshot-light.jpg" alt="The Today list in light mode" width="49%">
+  <img src="docs/screenshot-dark.jpg" alt="The Today list in dark mode" width="49%">
+</p>
+
 Things 3 is my favourite to-do app, but it only runs on Apple's devices. I want something like it that isn't tied to one platform, so I'm building my own. The sidebar, the lists, the way a to-do opens in place and most of the look are copied from Things as closely as I could manage. Rydd isn't affiliated with Cultured Code, who make Things.
 
 Rydd means "tidy up" in Norwegian.
