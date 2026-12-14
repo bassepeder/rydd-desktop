@@ -101,6 +101,7 @@ pub struct Snapshot {
     pub task_tags: HashMap<String, Vec<String>>,
     pub checklist: HashMap<String, (u32, u32)>,
     pub progress: HashMap<String, (u32, u32)>,
+    pub issues: HashMap<String, String>,
 }
 
 impl Store {
@@ -254,6 +255,7 @@ impl Store {
             task_tags,
             checklist,
             progress,
+            issues: self.issue_states()?,
         })
     }
 

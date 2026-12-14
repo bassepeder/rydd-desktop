@@ -1,13 +1,14 @@
 import { createMemo, createSignal, For, flush, onSettled, Show } from "solid-js";
 import { Portal } from "@solidjs/web";
 import type { JSX } from "@solidjs/web";
-import { api, Destination, Task, View } from "./api";
+import { api, Destination, Issue, Task, View } from "./api";
 import { todayString } from "./format";
 import { t, Key } from "./i18n";
 import {
   AnytimeIcon,
   AreaIcon,
   InboxIcon,
+  IssueIcon,
   LogbookIcon,
   ProjectIcon,
   SomedayIcon,
@@ -18,7 +19,10 @@ import {
 import { scrollTo } from "./actions";
 import { setSelection, setView, sidebar } from "./state";
 
-export type FinderMode = { mode: "find"; text: string } | { mode: "move"; uids: string[] };
+export type FinderMode =
+  | { mode: "find"; text: string }
+  | { mode: "move"; uids: string[] }
+  | { mode: "issues"; destination: Destination };
 
 export const [finder, setFinder] = createSignal<FinderMode | null>(null);
 
@@ -64,6 +68,8 @@ export default function Finder() {
   const f = () => finder()!;
   const [text, setText] = createSignal(f().mode === "find" ? (f() as { text: string }).text : "");
   const [tasks, setTasks] = createSignal<Task[]>([]);
+  const [offers, setOffers] = createSignal<Issue[] | null>(null);
+  const [failed, setFailed] = createSignal(false);
   const [active, setActive] = createSignal(0);
   let input: HTMLInputElement | undefined;
   let box: HTMLDivElement | undefined;
@@ -97,6 +103,22 @@ export default function Finder() {
       icon: <AreaIcon size={15} />,
       pick,
     });
+    if (mode.mode === "issues") {
+      const add = (issue: Issue) => () => api.addIssue(issue, mode.destination);
+      const found = (offers() ?? []).filter((i) => hit(i.title) || hit(i.link.repo));
+      return [
+        {
+          title: "",
+          entries: found.map((issue) => ({
+            key: issue.link.url,
+            label: issue.title,
+            icon: <IssueIcon state={issue.state} merge={issue.link.merge} size={15} />,
+            sub: `${issue.link.repo.split("/").pop()} ${issue.link.merge && issue.link.forge === "gitlab" ? "!" : "#"}${issue.link.number}`,
+            pick: add(issue),
+          })),
+        },
+      ].filter((g) => g.entries.length);
+    }
     if (mode.mode === "move") {
       const to = (d: Destination) => () => api.moveTasks(mode.uids, d);
       return [
@@ -147,6 +169,12 @@ export default function Finder() {
   };
 
   onSettled(() => {
+    if (f().mode === "issues") {
+      api
+        .assignedIssues()
+        .then((all) => setOffers(all.filter((o) => !o.added).map((o) => o.issue)))
+        .catch(() => (setFailed(true), setOffers([])));
+    }
     input?.focus();
     const len = input?.value.length ?? 0;
     input?.setSelectionRange(len, len);
@@ -167,7 +195,7 @@ export default function Finder() {
           autocorrect="off"
           autocapitalize="off"
           spellcheck={false}
-          placeholder={f().mode === "find" ? t("quickFind") : t("move")}
+          placeholder={f().mode === "find" ? t("quickFind") : f().mode === "issues" ? t("assignedToYou") : t("move")}
           value={text()}
           onInput={(e) => search(e.currentTarget.value)}
           onKeyDown={(e) => {
@@ -177,7 +205,13 @@ export default function Finder() {
             else if (e.key === "Enter") (e.preventDefault(), pick(flat()[active()]));
           }}
         />
-        <Show when={groups().length || !text().trim()} fallback={<div class="nothing">{t("nothingFound", text().trim())}</div>}>
+        <Show when={f().mode === "issues" && !groups().length}>
+          <div class="nothing">{offers() === null ? t("loading") : failed() ? t("issuesFailed") : text().trim() ? t("nothingFound", text().trim()) : t("noIssues")}</div>
+        </Show>
+        <Show when={f().mode !== "issues" && !groups().length && text().trim()}>
+          <div class="nothing">{t("nothingFound", text().trim())}</div>
+        </Show>
+        <Show when={groups().length}>
           <div class="finder-results">
             <For each={groups()}>
               {(group) => (

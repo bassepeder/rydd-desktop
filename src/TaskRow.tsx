@@ -2,7 +2,7 @@ import { For, Show } from "solid-js";
 import { TaskRow as Row, View } from "./api";
 import { deadlineText, shortDay, todayString } from "./format";
 import { t } from "./i18n";
-import { ChecklistIcon, FlagIcon, MoonIcon, NotesIcon, TodayIcon } from "./icons";
+import { ChecklistIcon, FlagIcon, IssueIcon, MoonIcon, NotesIcon, TodayIcon } from "./icons";
 
 export function Checkbox(props: { status: Row["status"]; onToggle: () => void; dim?: boolean }) {
   return (
@@ -56,7 +56,12 @@ export default function TaskRowView(props: {
           <span class={["row-title", { untitled: !props.row.title }]}>
             {props.row.title || t("newTodo")}
           </span>
-          <Show when={props.row.hasNotes}>
+          <Show when={props.row.issue}>
+            <span class="row-icon issue" title={t(props.row.issue === "open" ? "issueOpen" : props.row.issue === "merged" ? "issueMerged" : "issueClosed")}>
+              <IssueIcon state={props.row.issue!} merge={props.row.merge} size={13} />
+            </span>
+          </Show>
+          <Show when={props.row.hasNotes && !props.row.issue}>
             <span class="row-icon">
               <NotesIcon size={12} />
             </span>

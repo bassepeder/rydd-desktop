@@ -280,6 +280,11 @@ pub fn move_project(app: AppHandle, db: State<Db>, uid: String, area: Option<Str
 }
 
 #[tauri::command]
+pub fn add_issue(app: AppHandle, db: State<Db>, issue: rydd_core::issues::Issue, destination: Destination) -> Res<String> {
+    write(&app, &db, |s| s.add_issue(&issue, destination, today()))
+}
+
+#[tauri::command]
 pub fn set_area_local(app: AppHandle, db: State<Db>, uid: String, local: bool) -> Res<()> {
     write(&app, &db, |s| s.set_area_local(&uid, local))
 }

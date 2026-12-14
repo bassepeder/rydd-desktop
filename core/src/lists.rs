@@ -54,6 +54,8 @@ pub struct TaskRow {
     pub area: Option<String>,
     pub order: f64,
     pub show_date: bool,
+    pub issue: Option<String>,
+    pub merge: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize)]
@@ -147,6 +149,8 @@ impl Snapshot {
             area: t.area.clone(),
             order: if in_today { t.today_order } else { t.sort_order },
             show_date,
+            issue: crate::issues::find_link(&t.notes).and_then(|l| self.issues.get(&l.url).cloned()),
+            merge: crate::issues::find_link(&t.notes).is_some_and(|l| l.merge),
         })
     }
 

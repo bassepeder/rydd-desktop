@@ -1,4 +1,4 @@
-use crate::model::new_uid;
+use crate::model::{new_uid, Destination};
 use crate::store::{now_millis, Result, Store};
 use crate::sync::{link_uid, SyncContent};
 use rusqlite::params;
@@ -57,6 +57,26 @@ impl Store {
             }
         }
         Ok(())
+    }
+
+    pub fn is_local(&self, d: &Destination) -> Result<bool> {
+        let (sql, uid) = match d {
+            Destination::Area(uid) => (AREAS.to_string(), uid),
+            Destination::Project(uid) => (projects(), uid),
+            _ => return Ok(false),
+        };
+        self.conn.query_row(&format!("SELECT ?1 IN ({sql})"), [uid], |r| r.get(0))
+    }
+
+    pub fn local_lists(&self) -> Result<Vec<(String, String)>> {
+        let sql = format!(
+            "SELECT 'area:' || uid, title, sort_order, 0 FROM areas WHERE local = 1
+             UNION ALL SELECT 'project:' || uid, title, sort_order, 1 FROM projects
+             WHERE uid IN ({}) AND trashed_at IS NULL AND status = 'OPEN' ORDER BY 4, 3",
+            projects()
+        );
+        let mut stmt = self.conn.prepare(&sql)?;
+        stmt.query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?.collect()
     }
 
     // no deletions of things that never left

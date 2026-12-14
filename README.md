@@ -17,6 +17,8 @@ It's made with Tauri. The data and the logic live in Rust and the window is a we
 - Quick Entry from anywhere with Ctrl+Space
 - Keyboard shortcuts close to the ones in Things, and drag to reorder
 - Sync between your computers through a shared folder, if you want it
+- Areas and projects you can keep on one computer, out of the sync
+- Issues and pull requests from GitHub and GitLab as to-dos, showing whether they're open, closed or merged
 - English and Norwegian, light and dark mode
 
 ## Syncing

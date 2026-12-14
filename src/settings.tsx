@@ -1,8 +1,9 @@
-import { createSignal, flush, onSettled, Show } from "solid-js";
+import { createSignal, flush, For, onSettled, Show } from "solid-js";
 import { render } from "@solidjs/web";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { getCurrentWindow, LogicalSize } from "@tauri-apps/api/window";
+import type { Forge, IssueSettings } from "./api";
 import { locale, t } from "./i18n";
 import { followUndo } from "./undo";
 import "./styles/base.scss";
@@ -34,7 +35,10 @@ function Settings() {
     const [size, scale] = await Promise.all([win.innerSize(), win.scaleFactor()]);
     // the size Tauri gives and takes includes the title bar here
     const titleBar = size.height / scale - window.innerHeight;
-    await win.setSize(new LogicalSize(480, Math.ceil(pane.getBoundingClientRect().height + titleBar)));
+    const height = pane.getBoundingClientRect().height;
+    // a hidden page measures as nothing
+    if (height < 60) return;
+    await win.setSize(new LogicalSize(480, Math.ceil(height + titleBar)));
   };
   const refresh = () =>
     invoke<Status>("sync_status").then((s) => {
@@ -95,7 +99,122 @@ function Settings() {
           </button>
         </div>
       </Show>
+      <Issues resized={fit} />
     </div>
+  );
+}
+
+function Issues(props: { resized: () => unknown }) {
+  const [s, setS] = createSignal<IssueSettings | null>(null);
+  const [githubToken, setGithubToken] = createSignal("");
+  const [gitlabHost, setGitlabHost] = createSignal("");
+  const [gitlabToken, setGitlabToken] = createSignal("");
+  const [failed, setFailed] = createSignal<Forge | null>(null);
+  const [busy, setBusy] = createSignal(false);
+  const load = () =>
+    invoke<IssueSettings>("issue_settings").then((v) => {
+      setS(v);
+      flush();
+      props.resized();
+    });
+
+  onSettled(() => {
+    load();
+    const off = listen("issue-status", load);
+    return () => {
+      off.then((f) => f());
+    };
+  });
+
+  const connect = async (forge: Forge) => {
+    setBusy(true);
+    setFailed(null);
+    try {
+      if (forge === "github") await invoke("connect_github", { token: githubToken() });
+      else await invoke("connect_gitlab", { host: gitlabHost(), token: gitlabToken() });
+      setGithubToken("");
+      setGitlabToken("");
+    } catch {
+      setFailed(forge);
+    }
+    setBusy(false);
+    load();
+  };
+  const option = (key: string, value: string) => invoke("set_issue_option", { key, value }).then(load);
+  const importing = (on: boolean) => {
+    const first = s()?.places[0]?.id;
+    if (on && !s()?.target && first) option("issueTarget", first);
+    option("issueImport", on ? "on" : "off");
+  };
+
+  return (
+    <section class="issues">
+      <h2>{t("issuesTitle")}</h2>
+      <p class="hint">{t("issuesHint")}</p>
+      <div class="forge">
+        <span class="forge-name">GitHub</span>
+        <Show
+          when={s()?.github}
+          fallback={
+            <>
+              <input class="field" type="password" placeholder={t("token")} value={githubToken()} onInput={(e) => setGithubToken(e.currentTarget.value)} />
+              <button class="push" disabled={busy() || !githubToken().trim()} onClick={() => connect("github")}>
+                {t("connect")}
+              </button>
+            </>
+          }
+        >
+          <span class="who">{t("connectedAs", `@${s()!.github}`)}</span>
+          <button class="push" onClick={() => invoke("disconnect", { forge: "github" }).then(load)}>
+            {t("disconnect")}
+          </button>
+        </Show>
+      </div>
+      <Show when={failed() === "github"}>
+        <p class="error">{t("connectFailed")}</p>
+      </Show>
+      <div class="forge">
+        <span class="forge-name">GitLab</span>
+        <Show
+          when={s()?.gitlab}
+          fallback={
+            <>
+              <input class="field host" placeholder="gitlab.com" value={gitlabHost()} onInput={(e) => setGitlabHost(e.currentTarget.value)} />
+              <input class="field" type="password" placeholder={t("token")} value={gitlabToken()} onInput={(e) => setGitlabToken(e.currentTarget.value)} />
+              <button class="push" disabled={busy() || !gitlabToken().trim()} onClick={() => connect("gitlab")}>
+                {t("connect")}
+              </button>
+            </>
+          }
+        >
+          <span class="who">{t("connectedAs", `@${s()!.gitlab} (${s()!.gitlabHost})`)}</span>
+          <button class="push" onClick={() => invoke("disconnect", { forge: "gitlab" }).then(load)}>
+            {t("disconnect")}
+          </button>
+        </Show>
+      </div>
+      <Show when={failed() === "gitlab"}>
+        <p class="error">{t("connectFailed")}</p>
+      </Show>
+      <Show when={s()?.github || s()?.gitlab}>
+        <Show when={s()!.places.length} fallback={<p class="hint below">{t("importNowhere")}</p>}>
+          <label class="check">
+            <input type="checkbox" checked={s()!.import} onChange={(e) => importing(e.currentTarget.checked)} />
+            {t("importAssigned")}
+            <select value={s()!.target ?? s()!.places[0].id} onChange={(e) => option("issueTarget", e.currentTarget.value)}>
+              <For each={s()!.places}>{(p) => <option value={p.id}>{p.title || t("newArea")}</option>}</For>
+            </select>
+          </label>
+        </Show>
+        <label class="check">
+          <input type="checkbox" checked={s()!.tickOff} onChange={(e) => option("issueTickOff", e.currentTarget.checked ? "on" : "off")} />
+          {t("tickOffClosed")}
+        </label>
+        <Show when={s()!.error}>
+          <p class="error">{s()!.error}</p>
+        </Show>
+      </Show>
+    </section>
   );
 }
 

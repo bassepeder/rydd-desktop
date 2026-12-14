@@ -68,3 +68,62 @@ html.glass .push {
     }
   }
 }
+
+.issues {
+  margin-top: 18px;
+  padding-top: 14px;
+  border-top: 0.5px solid var(--separator);
+
+  .below {
+    margin-top: 10px;
+  }
+
+  .error {
+    color: var(--red);
+    margin-top: 6px;
+  }
+}
+
+.forge {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 10px;
+
+  .forge-name {
+    width: 52px;
+    flex: none;
+    font-weight: 500;
+  }
+
+  .who {
+    flex: 1;
+    color: var(--text-2);
+  }
+}
+
+.field {
+  flex: 1;
+  min-width: 0;
+  padding: 3px 8px;
+  border-radius: 6px;
+  background: var(--field);
+  font-size: 13px;
+
+  &.host {
+    flex: 0 0 110px;
+  }
+}
+
+.check {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 10px;
+  font-size: 13px;
+
+  select {
+    font: inherit;
+    margin-left: 2px;
+  }
+}

@@ -116,6 +116,34 @@ const line = (d: string, size: number, width = 1.4) =>
   svg(size, <path d={d} fill="none" stroke="currentColor" stroke-width={width} stroke-linecap="round" stroke-linejoin="round" />);
 
 export const PlusIcon = (p: P) => line("M10 4v12M4 10h12", p.size ?? 16, 1.5);
+export const IssueIcon = (p: P & { state: string; merge?: boolean }) => {
+  const color = p.state === "open" ? "#1a7f37" : p.state === "merged" || !p.merge ? "#8250df" : "#cf222e";
+  return svg(
+    p.size ?? 13,
+    <g fill="none" stroke={color} stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+      {p.merge && p.state !== "merged" ? (
+        <>
+          <circle cx="6" cy="4.5" r="1.8" />
+          <circle cx="6" cy="15.5" r="1.8" />
+          <circle cx="14" cy="15.5" r="1.8" />
+          <path d="M6 6.3v7.4M14 13.7V8.5c0-1.7-1.2-3-3-3H9.5M11 3.8L9.3 5.5 11 7.2" />
+        </>
+      ) : p.state === "merged" ? (
+        <>
+          <circle cx="6" cy="4.5" r="1.8" />
+          <circle cx="6" cy="15.5" r="1.8" />
+          <circle cx="14" cy="10" r="1.8" />
+          <path d="M6 6.3v7.4M6.8 6c.8 2.6 3.2 4 5.4 4" />
+        </>
+      ) : (
+        <>
+          <circle cx="10" cy="10" r="7" />
+          {p.state === "open" ? <circle cx="10" cy="10" r="1.4" fill={color} stroke="none" /> : <path d="M7 10.2l2 2 4-4.2" />}
+        </>
+      )}
+    </g>,
+  );
+};
 export const LaptopIcon = (p: P) => line("M5 5h10v7.5H5zM2.5 15.5h15", p.size ?? 14, 1.3);
 export const MoonIcon = (p: P) =>
   svg(p.size ?? 14, <path d="M15.5 12.6A6.6 6.6 0 0 1 7.4 4.5a6.6 6.6 0 1 0 8.1 8.1z" fill="#6a8fd8" />);

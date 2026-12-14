@@ -1,7 +1,7 @@
 import { flush } from "solid-js";
 import { listen } from "@tauri-apps/api/event";
 import { CheckMenuItem, Menu, MenuItem, PredefinedMenuItem, Submenu } from "@tauri-apps/api/menu";
-import { api, Item, TaskRow, View } from "./api";
+import { api, Destination, Item, TaskRow, View } from "./api";
 import { complete, duplicateSelected, moveSelectedTo, newTodo, pickWhen, schedule, selectedTasks, trashSelected } from "./actions";
 import { t } from "./i18n";
 import { newArea, newProject } from "./Sidebar";
@@ -29,6 +29,13 @@ async function newHeading() {
   });
 }
 
+function here(): Destination {
+  const v = view();
+  if (v.kind === "project") return { kind: "project", uid: v.uid };
+  if (v.kind === "area") return { kind: "area", uid: v.uid };
+  return { kind: "inbox" };
+}
+
 const actions: Record<string, () => unknown> = {
   "new-todo": newTodo,
   "new-heading": newHeading,
@@ -46,6 +53,7 @@ const actions: Record<string, () => unknown> = {
   deadline: () => pickWhen("deadline"),
   move: moveSelectedTo,
   find: () => setFinder({ mode: "find", text: "" }),
+  "add-issue": () => setFinder({ mode: "issues", destination: here() }),
 };
 
 listen<string>("menu", (e) => {

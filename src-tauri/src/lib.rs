@@ -1,6 +1,7 @@
 mod accent;
 mod commands;
 mod glass;
+mod issues;
 mod menu;
 mod quick;
 mod settings;
@@ -69,6 +70,7 @@ pub fn run() {
             let store = rydd_core::Store::open(&dir.join("rydd.db"))?;
             app.manage(Db(Mutex::new(store)));
             sync::start(app.handle());
+            issues::start(app.handle());
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -115,6 +117,13 @@ pub fn run() {
             move_project,
             add_area,
             set_area_local,
+            add_issue,
+            issues::issue_settings,
+            issues::connect_github,
+            issues::connect_gitlab,
+            issues::disconnect,
+            issues::set_issue_option,
+            issues::assigned_issues,
             set_project_local,
             rename_area,
             delete_area,

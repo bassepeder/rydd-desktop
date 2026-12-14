@@ -40,6 +40,23 @@ export type TaskRow = {
   area: string | null;
   order: number;
   showDate: boolean;
+  issue: IssueState | null;
+  merge: boolean;
+};
+
+export type IssueState = "open" | "closed" | "merged";
+export type Forge = "github" | "gitlab";
+export type IssueLink = { url: string; forge: Forge; host: string; repo: string; merge: boolean; number: number };
+export type Issue = { link: IssueLink; title: string; state: IssueState };
+export type IssueSettings = {
+  github: string | null;
+  gitlab: string | null;
+  gitlabHost: string | null;
+  import: boolean;
+  target: string | null;
+  tickOff: boolean;
+  error: string | null;
+  places: { id: string; title: string }[];
 };
 
 export type ProjectRow = {
@@ -179,6 +196,8 @@ export const api = {
   renameArea: (uid: string, title: string) => invoke("rename_area", { uid, title }),
   deleteArea: (uid: string) => invoke("delete_area", { uid }),
   setAreaLocal: (uid: string, local: boolean) => invoke("set_area_local", { uid, local }),
+  assignedIssues: () => invoke<{ issue: Issue; added: boolean }[]>("assigned_issues"),
+  addIssue: (issue: Issue, destination: Destination) => invoke<string>("add_issue", { issue, destination }),
   setProjectLocal: (uid: string, local: boolean) => invoke("set_project_local", { uid, local }),
   moveArea: (uid: string, order: number) => invoke("move_area", { uid, order }),
   setting: (key: string) => invoke<string | null>("setting", { key }),
