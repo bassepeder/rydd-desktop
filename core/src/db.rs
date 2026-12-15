@@ -1,4 +1,4 @@
-use rusqlite::Connection;
+use rusqlite::{Connection, TransactionBehavior};
 use std::path::Path;
 
 const SCHEMA: &str = "
@@ -139,25 +139,110 @@ CREATE TABLE issues (url TEXT PRIMARY KEY NOT NULL, state TEXT NOT NULL, title T
 CREATE TABLE issue_imports (url TEXT PRIMARY KEY NOT NULL, imported_at INTEGER NOT NULL);
 ";
 
-pub fn open(path: &Path) -> rusqlite::Result<Connection> {
+#[derive(Debug)]
+pub enum OpenError {
+    Newer,
+    Sqlite(rusqlite::Error),
+}
+
+impl std::fmt::Display for OpenError {
+    fn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
+        match self {
+            OpenError::Newer => write!(f, "the database is from a newer version of Rydd"),
+            OpenError::Sqlite(e) => e.fmt(f),
+        }
+    }
+}
+
+impl std::error::Error for OpenError {}
+
+impl From<rusqlite::Error> for OpenError {
+    fn from(e: rusqlite::Error) -> Self {
+        OpenError::Sqlite(e)
+    }
+}
+
+pub fn open(path: &Path) -> Result<Connection, OpenError> {
     let conn = Connection::open(path)?;
+    if version(&conn)? > migrations().len() {
+        return Err(OpenError::Newer);
+    }
     conn.pragma_update(None, "journal_mode", "WAL")?;
-    prepare(conn)
+    Ok(prepare(conn)?)
 }
 
 pub fn in_memory() -> rusqlite::Result<Connection> {
     prepare(Connection::open_in_memory()?)
 }
 
+fn migrations() -> [String; 4] {
+    [SCHEMA.to_string(), sync_schema(), LOCAL.to_string(), ISSUES.to_string()]
+}
+
+fn version(conn: &Connection) -> rusqlite::Result<usize> {
+    conn.pragma_query_value(None, "user_version", |r| r.get::<_, i64>(0)).map(|v| v as usize)
+}
+
 fn prepare(mut conn: Connection) -> rusqlite::Result<Connection> {
     conn.pragma_update(None, "foreign_keys", true)?;
-    let version: i64 = conn.pragma_query_value(None, "user_version", |r| r.get(0))?;
-    let migrations = [SCHEMA.to_string(), sync_schema(), LOCAL.to_string(), ISSUES.to_string()];
-    let tx = conn.transaction()?;
-    for (i, sql) in migrations.iter().enumerate().skip(version as usize) {
-        tx.execute_batch(sql)?;
-        tx.pragma_update(None, "user_version", i as i64 + 1)?;
+    let migrations = migrations();
+    if version(&conn)? < migrations.len() {
+        let tx = conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
+        // read again, another program can have updated it while this one waited
+        for (i, sql) in migrations.iter().enumerate().skip(version(&tx)?) {
+            tx.execute_batch(sql)?;
+            tx.pragma_update(None, "user_version", i as i64 + 1)?;
+        }
+        tx.commit()?;
     }
-    tx.commit()?;
     Ok(conn)
+}
+
+#[cfg(test)]
+pub(crate) mod tests {
+    use super::*;
+    use crate::store::Store;
+    use std::path::PathBuf;
+
+    pub(crate) struct TempDb(pub PathBuf);
+
+    impl TempDb {
+        pub(crate) fn new() -> TempDb {
+            TempDb(std::env::temp_dir().join(format!("rydd-test-{}.db", crate::model::new_uid())))
+        }
+    }
+
+    impl Drop for TempDb {
+        fn drop(&mut self) {
+            for end in ["", "-wal", "-shm"] {
+                let _ = std::fs::remove_file(format!("{}{end}", self.0.display()));
+            }
+        }
+    }
+
+    #[test]
+    fn a_database_from_a_newer_version_is_refused_and_left_alone() {
+        let file = TempDb::new();
+        drop(open(&file.0).unwrap());
+        let newer = migrations().len() as i64 + 1;
+        let conn = Connection::open(&file.0).unwrap();
+        conn.pragma_update(None, "user_version", newer).unwrap();
+        assert!(matches!(Store::open(&file.0), Err(OpenError::Newer)));
+        assert_eq!(conn.pragma_query_value(None, "user_version", |r| r.get::<_, i64>(0)).unwrap(), newer);
+    }
+
+    #[test]
+    fn two_programs_can_update_an_old_database_at_once() {
+        let file = TempDb::new();
+        let conn = Connection::open(&file.0).unwrap();
+        conn.pragma_update(None, "journal_mode", "WAL").unwrap();
+        conn.execute_batch(&migrations()[0]).unwrap();
+        conn.pragma_update(None, "user_version", 1).unwrap();
+        std::thread::scope(|s| {
+            for _ in 0..8 {
+                s.spawn(|| open(&file.0).unwrap());
+            }
+        });
+        assert_eq!(version(&conn).unwrap(), migrations().len());
+    }
 }

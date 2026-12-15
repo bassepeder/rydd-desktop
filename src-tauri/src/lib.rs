@@ -8,9 +8,11 @@ mod settings;
 mod sync;
 
 use commands::*;
+use rydd_core::db::OpenError;
 use std::sync::Mutex;
 use tauri::{Emitter, Manager};
 use tauri::plugin::Builder as PluginBuilder;
+use tauri_plugin_dialog::{DialogExt, MessageDialogButtons};
 use tauri_plugin_window_state::StateFlags;
 
 fn locale() -> String {
@@ -20,6 +22,20 @@ fn locale() -> String {
 pub(crate) fn norwegian() -> bool {
     let locale = locale();
     ["nb", "nn", "no"].iter().any(|l| locale.starts_with(l))
+}
+
+fn ask_to_update(app: &tauri::AppHandle, norwegian: bool) {
+    let (title, text, quit) = if norwegian {
+        ("Oppdater Rydd", "Gjøremålene dine ble sist brukt i en nyere versjon av Rydd. Installer den nyeste versjonen for å åpne dem her.", "Avslutt")
+    } else {
+        ("Update Rydd", "Your to-dos were last used in a newer version of Rydd. Install the latest version to open them here.", "Quit")
+    };
+    // an empty window behind the message looks like everything is gone
+    if let Some(w) = app.get_webview_window("main") {
+        let _ = w.destroy();
+    }
+    let handle = app.clone();
+    app.dialog().message(text).title(title).buttons(MessageDialogButtons::OkCustom(quit.into())).show(move |_| handle.exit(0));
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -64,10 +80,16 @@ pub fn run() {
                 .with_state_flags(StateFlags::all() & !StateFlags::VISIBLE)
                 .build(),
         )
-        .setup(|app| {
+        .setup(move |app| {
             let dir = app.path().app_data_dir()?;
             std::fs::create_dir_all(&dir)?;
-            let store = rydd_core::Store::open(&dir.join("rydd.db"))?;
+            let store = match rydd_core::Store::open(&dir.join("rydd.db")) {
+                Err(OpenError::Newer) => {
+                    ask_to_update(app.handle(), norwegian);
+                    return Ok(());
+                }
+                store => store?,
+            };
             app.manage(Db(Mutex::new(store)));
             sync::start(app.handle());
             issues::start(app.handle());
@@ -151,6 +173,12 @@ pub fn run() {
         .build(tauri::generate_context!())
         .expect("error while building tauri application")
         .run(|app, event| {
+            // without a window, wait for the message about updating
+            if let tauri::RunEvent::ExitRequested { code: None, api, .. } = &event {
+                if app.try_state::<Db>().is_none() {
+                    api.prevent_exit();
+                }
+            }
             #[cfg(target_os = "macos")]
             if let tauri::RunEvent::Reopen { has_visible_windows: false, .. } = event {
                 if let Some(w) = app.get_webview_window("main") {
@@ -158,7 +186,5 @@ pub fn run() {
                     let _ = w.set_focus();
                 }
             }
-            #[cfg(not(target_os = "macos"))]
-            let _ = (app, event);
         });
 }

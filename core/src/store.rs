@@ -1,4 +1,4 @@
-use crate::db;
+use crate::db::{self, OpenError};
 use crate::model::*;
 use crate::repeat::{derived_uid, RepeatRule};
 use crate::undo::{self, History};
@@ -105,7 +105,7 @@ pub struct Snapshot {
 }
 
 impl Store {
-    pub fn open(path: &Path) -> Result<Store> {
+    pub fn open(path: &Path) -> std::result::Result<Store, OpenError> {
         let store = Store::new(db::open(path)?)?;
         store.tidy()?;
         Ok(store)
