@@ -29,6 +29,9 @@ fn window(app: &AppHandle) -> tauri::Result<WebviewWindow> {
         ..Default::default()
     });
     let w = builder.build()?;
+    // this one only fades out, fade_in does the rest
+    #[cfg(target_os = "macos")]
+    with_ns_window(&w, |n| n.setAnimationBehavior(objc2_app_kit::NSWindowAnimationBehavior::UtilityWindow))?;
     let handle = app.clone();
     w.on_window_event(move |e| {
         if let tauri::WindowEvent::Focused(false) = e {
@@ -51,7 +54,11 @@ pub fn toggle(app: &AppHandle) -> tauri::Result<()> {
         BEFORE.store(front.map_or(0, |a| a.processIdentifier()), Ordering::SeqCst);
     }
     w.center()?;
+    #[cfg(target_os = "macos")]
+    with_ns_window(&w, |n| n.setAlphaValue(0.0))?;
     w.show()?;
+    #[cfg(target_os = "macos")]
+    with_ns_window(&w, fade_in)?;
     w.set_focus()?;
     w.emit("quick-shown", ())?;
     Ok(())
@@ -82,6 +89,21 @@ pub fn close(app: &AppHandle, hand_back: bool) -> tauri::Result<()> {
 #[tauri::command]
 pub fn close_quick(app: AppHandle) -> Result<(), String> {
     close(&app, true).map_err(|e| e.to_string())
+}
+
+#[cfg(target_os = "macos")]
+fn with_ns_window(w: &WebviewWindow, f: impl FnOnce(&objc2_app_kit::NSWindow) + Send + 'static) -> tauri::Result<()> {
+    let ns_window = w.ns_window()? as usize;
+    w.run_on_main_thread(move || f(unsafe { &*(ns_window as *const _) }))
+}
+
+#[cfg(target_os = "macos")]
+fn fade_in(window: &objc2_app_kit::NSWindow) {
+    use objc2_app_kit::{NSAnimatablePropertyContainer, NSAnimationContext};
+    NSAnimationContext::beginGrouping();
+    NSAnimationContext::currentContext().setDuration(0.12);
+    window.animator().setAlphaValue(1.0);
+    NSAnimationContext::endGrouping();
 }
 
 #[cfg(target_os = "macos")]
