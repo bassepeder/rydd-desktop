@@ -1,6 +1,7 @@
-use crate::store::{Result, Store};
+use crate::store::{Result, Store, date, millis};
+use chrono::NaiveDate;
 use rusqlite::params;
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Deserializer, Serialize};
 use std::cmp::Ordering;
 use std::collections::{HashMap, HashSet};
 
@@ -11,6 +12,10 @@ pub struct SyncFile {
     pub device: String,
     pub written_at: i64,
     pub content: SyncContent,
+}
+
+fn only_dates<'de, D: Deserializer<'de>>(d: D) -> std::result::Result<Option<String>, D::Error> {
+    Ok(Option::<String>::deserialize(d)?.filter(|s| s.parse::<NaiveDate>().is_ok()))
 }
 
 fn is_false(b: &bool) -> bool {
@@ -58,9 +63,9 @@ pub struct SyncProject {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub area: Option<String>,
     pub start: String,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(default, deserialize_with = "only_dates", skip_serializing_if = "Option::is_none")]
     pub start_date: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(default, deserialize_with = "only_dates", skip_serializing_if = "Option::is_none")]
     pub deadline: Option<String>,
     pub status: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -90,7 +95,7 @@ pub struct SyncTask {
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub notes: String,
     pub start: String,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(default, deserialize_with = "only_dates", skip_serializing_if = "Option::is_none")]
     pub start_date: Option<String>,
     #[serde(default, skip_serializing_if = "is_false")]
     pub evening: bool,
@@ -100,7 +105,7 @@ pub struct SyncTask {
     pub repeat: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub repeated_from: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(default, deserialize_with = "only_dates", skip_serializing_if = "Option::is_none")]
     pub deadline: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub project: Option<String>,
@@ -506,13 +511,13 @@ impl Store {
                     notes: r.get(3)?,
                     area: r.get(4)?,
                     start: r.get(5)?,
-                    start_date: r.get(6)?,
-                    deadline: r.get(7)?,
+                    start_date: date(r, 6)?.map(|d| d.to_string()),
+                    deadline: date(r, 7)?.map(|d| d.to_string()),
                     status: r.get(8)?,
-                    completed_at: r.get(9)?,
-                    trashed_at: r.get(10)?,
+                    completed_at: millis(r, 9)?,
+                    trashed_at: millis(r, 10)?,
                     sort_order: r.get(11)?,
-                    created_at: r.get(12)?,
+                    created_at: millis(r, 12)?.unwrap_or(0),
                 })
             })?
             .collect::<Result<_>>()?
@@ -536,21 +541,21 @@ impl Store {
                     title: r.get(2)?,
                     notes: r.get(3)?,
                     start: r.get(4)?,
-                    start_date: r.get(5)?,
+                    start_date: date(r, 5)?.map(|d| d.to_string()),
                     evening: r.get(6)?,
                     reminder: r.get(7)?,
                     repeat: r.get(8)?,
                     repeated_from: r.get(9)?,
-                    deadline: r.get(10)?,
+                    deadline: date(r, 10)?.map(|d| d.to_string()),
                     project: r.get(11)?,
                     heading: r.get(12)?,
                     area: r.get(13)?,
                     status: r.get(14)?,
-                    completed_at: r.get(15)?,
-                    trashed_at: r.get(16)?,
+                    completed_at: millis(r, 15)?,
+                    trashed_at: millis(r, 16)?,
                     sort_order: r.get(17)?,
                     today_order: r.get(18)?,
-                    created_at: r.get(19)?,
+                    created_at: millis(r, 19)?.unwrap_or(0),
                 })
             })?
             .collect::<Result<_>>()?
@@ -727,6 +732,9 @@ impl Store {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::lists::{Extra, Item, View, build};
+    use crate::model::{Status, When};
+    use crate::store::NewTask;
 
     fn task(uid: &str, title: &str, at: i64) -> SyncTask {
         SyncTask {
@@ -917,5 +925,42 @@ mod tests {
         a.trash(&[uid.clone()]).unwrap();
         a.empty_trash().unwrap();
         assert!(a.sync_content().unwrap().deleted.iter().any(|d| d.kind == "task" && d.uid == uid));
+    }
+
+    #[test]
+    fn a_bad_date_hides_nothing_and_stays_out_of_the_sync_file() {
+        let today = "2026-12-16".parse().unwrap();
+        let mut s = Store::in_memory().unwrap();
+        let new = |title: &str| NewTask { title: title.into(), when: Some(When::Today), ..Default::default() };
+        let good = s.add_task(new("Good"), today).unwrap();
+        let bad = s.add_task(new("Bad"), today).unwrap();
+        let done = s.add_task(new("Done"), today).unwrap();
+        s.set_status(&[done.clone()], Status::Completed, today).unwrap();
+        let project = s.add_project(None, "Cabin").unwrap();
+        for date in ["16/12/2026", "2026-12-16 10:00", ""] {
+            s.conn.execute("UPDATE tasks SET start_date = ?1, deadline = ?1 WHERE uid = ?2", [date, &bad]).unwrap();
+            s.conn.execute("UPDATE projects SET deadline = ?1 WHERE uid = ?2", [date, &project]).unwrap();
+            s.conn.execute("UPDATE tasks SET completed_at = datetime('now') WHERE uid = ?1", [&done]).unwrap();
+            let uids = |s: &Store, view| -> Vec<String> {
+                let extra = Extra { logged: s.logged(None, 500).unwrap(), ..Default::default() };
+                let items = build(&view, &s.snapshot(&[]).unwrap(), &extra, today).into_iter().flat_map(|s| s.items);
+                items.filter_map(|i| if let Item::Task(t) = i { Some(t.uid) } else { None }).collect()
+            };
+            assert_eq!(uids(&s, View::Today), [good.clone()]);
+            assert!(uids(&s, View::Anytime).contains(&bad));
+            assert_eq!(uids(&s, View::Logbook), [done.clone()]);
+            let content = s.sync_content().unwrap();
+            assert_eq!(content.tasks.iter().find(|t| t.uid == bad).unwrap().start_date, None);
+            assert_eq!(content.projects[0].deadline, None);
+        }
+    }
+
+    #[test]
+    fn a_bad_date_from_another_device_is_left_out() {
+        let mut file = serde_json::to_value(task("t1", "Call", 5)).unwrap();
+        file["startDate"] = "16/12/2026".into();
+        file["deadline"] = "2026-12-18".into();
+        let read: SyncTask = serde_json::from_value(file).unwrap();
+        assert_eq!((read.start_date, read.deadline.as_deref()), (None, Some("2026-12-18")));
     }
 }

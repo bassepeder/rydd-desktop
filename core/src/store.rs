@@ -22,24 +22,33 @@ const TASK_COLS: &str = "uid, title, notes, start, start_date, evening, deadline
 const PROJECT_COLS: &str =
     "uid, title, notes, area, start, start_date, deadline, status, completed_at, trashed_at, sort_order, created_at, local";
 
+// people can edit the database by hand, and one bad date shouldn't hide every list
+pub(crate) fn date(r: &Row, i: usize) -> Result<Option<NaiveDate>> {
+    Ok(r.get_ref(i)?.as_str().ok().and_then(|s| s.parse().ok()))
+}
+
+pub(crate) fn millis(r: &Row, i: usize) -> Result<Option<i64>> {
+    Ok(r.get_ref(i)?.as_i64().ok())
+}
+
 fn task_row(r: &Row) -> Result<Task> {
     Ok(Task {
         uid: r.get(0)?,
         title: r.get(1)?,
         notes: r.get(2)?,
         start: Start::parse(&r.get::<_, String>(3)?),
-        start_date: r.get(4)?,
+        start_date: date(r, 4)?,
         evening: r.get(5)?,
-        deadline: r.get(6)?,
+        deadline: date(r, 6)?,
         project: r.get(7)?,
         heading: r.get(8)?,
         area: r.get(9)?,
         status: Status::parse(&r.get::<_, String>(10)?),
-        completed_at: r.get(11)?,
-        trashed_at: r.get(12)?,
+        completed_at: millis(r, 11)?,
+        trashed_at: millis(r, 12)?,
         sort_order: r.get(13)?,
         today_order: r.get(14)?,
-        created_at: r.get(15)?,
+        created_at: millis(r, 15)?.unwrap_or(0),
         reminder: r.get(16)?,
         repeat: r.get(17)?,
         repeated_from: r.get(18)?,
@@ -53,13 +62,13 @@ fn project_row(r: &Row) -> Result<Project> {
         notes: r.get(2)?,
         area: r.get(3)?,
         start: Start::parse(&r.get::<_, String>(4)?),
-        start_date: r.get(5)?,
-        deadline: r.get(6)?,
+        start_date: date(r, 5)?,
+        deadline: date(r, 6)?,
         status: Status::parse(&r.get::<_, String>(7)?),
-        completed_at: r.get(8)?,
-        trashed_at: r.get(9)?,
+        completed_at: millis(r, 8)?,
+        trashed_at: millis(r, 9)?,
         sort_order: r.get(10)?,
-        created_at: r.get(11)?,
+        created_at: millis(r, 11)?.unwrap_or(0),
         local: r.get(12)?,
     })
 }
