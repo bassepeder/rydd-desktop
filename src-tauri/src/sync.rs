@@ -43,42 +43,46 @@ fn set(app: &AppHandle, key: &str, value: &str) {
     let _ = app.state::<Db>().0.lock().unwrap().set_setting(key, value);
 }
 
-fn others(folder: &Path, mine: &str, device: &str, now: i64) -> Result<Vec<SyncContent>, String> {
-    let mut out = vec![];
+// the files it can't read come back by name
+fn others(folder: &Path, mine: &str, device: &str, now: i64) -> Result<(Vec<SyncContent>, Vec<String>), String> {
+    let (mut out, mut unreadable) = (vec![], vec![]);
     for entry in std::fs::read_dir(folder).map_err(|e| e.to_string())? {
         let entry = entry.map_err(|e| e.to_string())?;
         let name = entry.file_name().to_string_lossy().to_string();
         if name == mine || !name.starts_with("rydd-") || !name.ends_with(".json") {
             continue;
         }
-        let Ok(text) = std::fs::read_to_string(entry.path()) else { continue };
-        let Ok(file) = serde_json::from_str::<SyncFile>(&text) else { continue };
-        if file.format == 1 && file.device != device && file.written_at > now - STALE {
+        let text = std::fs::read_to_string(entry.path()).unwrap_or_default();
+        let Some(file) = serde_json::from_str::<SyncFile>(&text).ok().filter(|f| f.format == 1) else {
+            unreadable.push(name);
+            continue;
+        };
+        if file.device != device && file.written_at > now - STALE {
             out.push(file.content);
         }
     }
-    Ok(out)
+    Ok((out, unreadable))
 }
 
 pub fn run(app: &AppHandle) -> Result<(), String> {
     let Some(folder) = setting(app, "syncFolder").map(PathBuf::from) else { return Ok(()) };
     let result = run_in(app, &folder);
     match &result {
-        Ok(_) => set(app, "syncError", ""),
+        Ok(unreadable) => set(app, "syncError", &unreadable.first().map_or(String::new(), |name| format!("file:{name}"))),
         Err(e) => set(app, "syncError", e),
     }
     let _ = app.emit("sync-status", ());
-    result
+    result.map(|_| ())
 }
 
-fn run_in(app: &AppHandle, folder: &Path) -> Result<(), String> {
+fn run_in(app: &AppHandle, folder: &Path) -> Result<Vec<String>, String> {
     if !folder.is_dir() {
         return Err("folder".into());
     }
     let device = device_id(app)?;
     let mine = format!("rydd-{device}.json");
     let now = now_millis();
-    let others = others(folder, &mine, &device, now)?;
+    let (others, unreadable) = others(folder, &mine, &device, now)?;
     let (content, changed) = {
         let db = app.state::<Db>();
         let mut store = db.0.lock().unwrap();
@@ -114,7 +118,7 @@ fn run_in(app: &AppHandle, folder: &Path) -> Result<(), String> {
         set(app, "syncLastWritten", &now.to_string());
     }
     set(app, "syncLast", &now.to_string());
-    Ok(())
+    Ok(unreadable)
 }
 
 pub fn soon(_app: &AppHandle) {
@@ -180,7 +184,7 @@ pub async fn choose_sync_folder(
     let Some(picked) = picker.blocking_pick_folder() else { return Ok(false) };
     let folder = picked.into_path().map_err(|e| e.to_string())?;
     let device = device_id(&app)?;
-    let theirs = others(&folder, &format!("rydd-{device}.json"), &device, now_millis())?;
+    let (theirs, _) = others(&folder, &format!("rydd-{device}.json"), &device, now_millis())?;
     let has_own = {
         let db = app.state::<Db>();
         let store = db.0.lock().unwrap();
@@ -213,4 +217,31 @@ pub async fn choose_sync_folder(
     let _ = app.emit("changed", ());
     run(&app)?;
     Ok(true)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn reads_what_it_can_and_names_the_rest() {
+        let dir = std::env::temp_dir().join(format!("rydd-sync-{}", rydd_core::model::new_uid()));
+        std::fs::create_dir(&dir).unwrap();
+        let file = |format| serde_json::to_string(&SyncFile { format, device: "phone".into(), written_at: 100, content: SyncContent::default() }).unwrap();
+        for (name, text) in [
+            ("rydd-good.json", file(1)),
+            ("rydd-half.json", file(1)[..40].to_string()),
+            ("rydd-newer.json", file(2)),
+            ("rydd-mine.json", "mine, so not read".into()),
+            ("notes.json", "not from Rydd".into()),
+            (".rydd-good.json.tmp", "being written".into()),
+        ] {
+            std::fs::write(dir.join(name), text).unwrap();
+        }
+        let (read, mut unreadable) = others(&dir, "rydd-mine.json", "me", 200).unwrap();
+        unreadable.sort();
+        assert_eq!(read.len(), 1);
+        assert_eq!(unreadable, ["rydd-half.json", "rydd-newer.json"]);
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
 }

@@ -65,6 +65,11 @@ function Settings() {
   };
 
   const folderName = () => status().folder?.split(/[\\/]/).filter(Boolean).pop() ?? "";
+  const problem = () => {
+    const error = status().error;
+    if (!error) return "";
+    return error.startsWith("file:") ? t("syncFileError", error.slice(5)) : t("syncFolderError");
+  };
 
   return (
     <div class="settings-pane" ref={pane}>
@@ -84,7 +89,7 @@ function Settings() {
       >
         <p>{t("syncingThrough", folderName())}</p>
         <p class="hint" title={status().folder ?? ""}>
-          {status().error ? t("syncFolderError") : status().last ? t("lastSynced", ago(status().last!)) : t("notSynced")}
+          {problem() ? problem() : status().last ? t("lastSynced", ago(status().last!)) : t("notSynced")}
         </p>
         <div class="buttons">
           <button class="push" disabled={busy()} onClick={() => invoke("sync_now").catch(() => {}).then(refresh)}>
