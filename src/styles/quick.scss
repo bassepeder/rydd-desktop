@@ -1,5 +1,25 @@
+/* the window is see-through here too, the panel fades and has its own shadow */
 html:not(.mac) body.quick {
+  padding: 16px; /* same as EDGE in quick.rs */
+  box-sizing: border-box;
+}
+
+html:not(.mac) .quick-panel {
   background: var(--content);
+  border-radius: 10px;
+  box-shadow: 0 0 0 0.5px rgba(0, 0, 0, 0.14), 0 4px 12px rgba(0, 0, 0, 0.18);
+  opacity: 0;
+  transition: opacity 0.12s ease-out;
+}
+
+html:not(.mac) .quick-panel.shown {
+  opacity: 1;
+}
+
+@media (prefers-color-scheme: dark) {
+  html:not(.mac) .quick-panel {
+    box-shadow: 0 0 0 0.5px rgba(255, 255, 255, 0.1), 0 4px 12px rgba(0, 0, 0, 0.5);
+  }
 }
 
 /* over a dark desktop the glass alone gets too grey to read */

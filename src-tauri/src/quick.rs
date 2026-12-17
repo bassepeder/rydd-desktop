@@ -3,8 +3,15 @@ use tauri::{AppHandle, Emitter, Manager, WebviewUrl, WebviewWindow, WebviewWindo
 
 static WAS_ACTIVE: AtomicBool = AtomicBool::new(false);
 static BEFORE: AtomicI32 = AtomicI32::new(0);
-// which showing a fade-in belongs to
+// a fade-out that's still going, and which showing it belongs to
+static CLOSING: AtomicBool = AtomicBool::new(false);
 static SHOWN: AtomicU32 = AtomicU32::new(0);
+
+// room for the panel's shadow, same as in quick.scss
+#[cfg(target_os = "macos")]
+const EDGE: f64 = 0.0;
+#[cfg(not(target_os = "macos"))]
+const EDGE: f64 = 16.0;
 
 fn window(app: &AppHandle) -> tauri::Result<WebviewWindow> {
     if let Some(w) = app.get_webview_window("quick") {
@@ -12,7 +19,7 @@ fn window(app: &AppHandle) -> tauri::Result<WebviewWindow> {
     }
     let builder = WebviewWindowBuilder::new(app, "quick", WebviewUrl::App("quick.html".into()))
         .title("Quick Entry")
-        .inner_size(560.0, 132.0)
+        .inner_size(560.0 + 2.0 * EDGE, 132.0 + 2.0 * EDGE)
         .resizable(false)
         .maximizable(false)
         .minimizable(false)
@@ -30,6 +37,9 @@ fn window(app: &AppHandle) -> tauri::Result<WebviewWindow> {
         color: None,
         ..Default::default()
     });
+    // the page draws the panel and its shadow, so the panel can fade
+    #[cfg(not(target_os = "macos"))]
+    let builder = builder.transparent(true).shadow(false);
     let w = builder.build()?;
     // or the first showing flashes fully in before the fade
     #[cfg(target_os = "macos")]
@@ -48,9 +58,10 @@ fn window(app: &AppHandle) -> tauri::Result<WebviewWindow> {
 
 pub fn toggle(app: &AppHandle) -> tauri::Result<()> {
     let w = window(app)?;
-    if w.is_visible()? {
+    if w.is_visible()? && !CLOSING.load(Ordering::SeqCst) {
         return close(app, true);
     }
+    CLOSING.store(false, Ordering::SeqCst);
     SHOWN.fetch_add(1, Ordering::SeqCst);
     let active = app.webview_windows().values().any(|w| w.is_focused().unwrap_or(false));
     WAS_ACTIVE.store(active, Ordering::SeqCst);
@@ -79,20 +90,43 @@ pub fn close(app: &AppHandle, hand_back: bool) -> tauri::Result<()> {
     if !w.is_visible()? {
         return Ok(());
     }
-    w.hide()?;
-    // not app.hide(), that hides the main window too
-    #[cfg(target_os = "macos")]
-    if hand_back && !WAS_ACTIVE.load(Ordering::SeqCst) {
-        let pid = BEFORE.swap(0, Ordering::SeqCst);
-        let handle = app.clone();
-        app.run_on_main_thread(move || {
-            if !activate(pid) {
-                let _ = handle.hide();
-            }
-        })?;
-    }
     #[cfg(not(target_os = "macos"))]
-    let _ = hand_back;
+    {
+        let _ = hand_back;
+        fade_out(w)
+    }
+    #[cfg(target_os = "macos")]
+    {
+        w.hide()?;
+        // not app.hide(), that hides the main window too
+        if hand_back && !WAS_ACTIVE.load(Ordering::SeqCst) {
+            let pid = BEFORE.swap(0, Ordering::SeqCst);
+            let handle = app.clone();
+            app.run_on_main_thread(move || {
+                if !activate(pid) {
+                    let _ = handle.hide();
+                }
+            })?;
+        }
+        Ok(())
+    }
+}
+
+// the page fades the panel out first, a bit quicker than this
+#[cfg(not(target_os = "macos"))]
+fn fade_out(w: WebviewWindow) -> tauri::Result<()> {
+    if CLOSING.swap(true, Ordering::SeqCst) {
+        return Ok(());
+    }
+    let shown = SHOWN.load(Ordering::SeqCst);
+    w.emit("quick-hide", ())?;
+    std::thread::spawn(move || {
+        std::thread::sleep(std::time::Duration::from_millis(150));
+        // shown again in the meantime
+        if SHOWN.load(Ordering::SeqCst) == shown && CLOSING.swap(false, Ordering::SeqCst) {
+            let _ = w.hide();
+        }
+    });
     Ok(())
 }
 
