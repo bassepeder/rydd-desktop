@@ -13,7 +13,10 @@ import "./styles/base.scss";
 import "./styles/popover.scss";
 import "./styles/quick.scss";
 
-if (navigator.userAgent.includes("Mac")) document.documentElement.classList.add("mac");
+const mac = navigator.userAgent.includes("Mac");
+if (mac) document.documentElement.classList.add("mac");
+// room for the shadow, same as in quick.rs and quick.scss
+const edge = mac ? 0 : 16;
 if ((window as any).__RYDD_GLASS__) document.documentElement.classList.add("glass");
 invoke<string | null>("accent_color").then((rgb) => rgb && document.documentElement.style.setProperty("--accent-rgb", rgb));
 document.addEventListener("contextmenu", (e) => e.preventDefault());
@@ -31,6 +34,7 @@ function Quick() {
   const [reminder, setReminder] = createSignal<string | null>(null);
   const [tags, setTags] = createSignal<string[]>([]);
   const [tagText, setTagText] = createSignal<string | null>(null);
+  const [shown, setShown] = createSignal(false);
   let titleEl: HTMLInputElement | undefined;
   let box: HTMLDivElement | undefined;
   const win = getCurrentWindow();
@@ -38,8 +42,8 @@ function Quick() {
   const fit = () =>
     requestAnimationFrame(() => {
       const pop = document.querySelector(".popover")?.getBoundingClientRect();
-      const height = Math.max(box?.scrollHeight ?? 132, pop ? pop.bottom + 10 : 0);
-      win.setSize(new LogicalSize(560, Math.ceil(height)));
+      const height = Math.max((box?.scrollHeight ?? 132) + 2 * edge, pop ? pop.bottom + 10 : 0);
+      win.setSize(new LogicalSize(560 + 2 * edge, Math.ceil(height)));
     });
 
   const reset = () => {
@@ -67,10 +71,16 @@ function Quick() {
     const off = listen("quick-shown", () => {
       titleEl?.focus();
       fit();
+      requestAnimationFrame(() => setShown(true));
     });
+    const offHide = listen("quick-hide", () => setShown(false));
     titleEl?.focus();
     fit();
-    return () => off.then((f) => f());
+    requestAnimationFrame(() => setShown(true));
+    return () => {
+      off.then((f) => f());
+      offHide.then((f) => f());
+    };
   });
 
   const keys = (e: KeyboardEvent) => {
@@ -96,7 +106,7 @@ function Quick() {
   };
 
   return (
-    <div class="quick-panel" ref={(el) => (box = el)} onKeyDown={keys}>
+    <div class={{ "quick-panel": true, shown: shown() }} ref={(el) => (box = el)} onKeyDown={keys}>
       <input ref={(el) => (titleEl = el)} class="quick-title" placeholder={t("newTodo")} value={title()} onInput={(e) => setTitle(e.currentTarget.value)} />
       <textarea
         class="quick-notes"
