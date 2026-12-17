@@ -90,7 +90,9 @@ pub fn run() {
                 }
                 store => store?,
             };
+            store.tidy()?;
             app.manage(Db(Mutex::new(store)));
+            watch(app.handle());
             sync::start(app.handle());
             issues::start(app.handle());
             Ok(())

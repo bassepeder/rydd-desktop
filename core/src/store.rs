@@ -5,7 +5,7 @@ use crate::undo::{self, History};
 use chrono::NaiveDate;
 use rusqlite::{Connection, OptionalExtension, Row, params};
 use serde::Serialize;
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::path::Path;
 
@@ -14,6 +14,7 @@ pub type Result<T> = rusqlite::Result<T>;
 pub struct Store {
     pub(crate) conn: Connection,
     pub(crate) history: RefCell<History>,
+    pub(crate) seen: Cell<i64>,
 }
 
 const TASK_COLS: &str = "uid, title, notes, start, start_date, evening, deadline, project, heading, area, \
@@ -115,9 +116,7 @@ pub struct Snapshot {
 
 impl Store {
     pub fn open(path: &Path) -> std::result::Result<Store, OpenError> {
-        let store = Store::new(db::open(path)?)?;
-        store.tidy()?;
-        Ok(store)
+        Ok(Store::new(db::open(path)?)?)
     }
 
     pub fn in_memory() -> Result<Store> {
@@ -126,10 +125,12 @@ impl Store {
 
     fn new(conn: Connection) -> Result<Store> {
         undo::setup(&conn)?;
-        Ok(Store { conn, history: RefCell::default() })
+        let version = undo::data_version(&conn)?;
+        Ok(Store { conn, history: RefCell::new(History::new(version)), seen: Cell::new(version) })
     }
 
-    fn tidy(&self) -> Result<()> {
+    // only for the app when it starts, a blank to-do can be one that's being typed
+    pub fn tidy(&self) -> Result<()> {
         self.conn.execute(
             "DELETE FROM tasks WHERE TRIM(title) = '' AND TRIM(notes) = '' AND uid NOT IN (SELECT task FROM checklist)",
             [],
@@ -141,7 +142,8 @@ impl Store {
     }
 
     pub fn transaction<T>(&mut self, f: impl FnOnce(&Store) -> Result<T>) -> Result<T> {
-        self.conn.execute_batch("BEGIN")?;
+        // locks right away, or it fails when another program writes between a read and a write
+        self.conn.execute_batch("BEGIN IMMEDIATE")?;
         match f(self) {
             Ok(v) => {
                 self.conn.execute_batch("COMMIT")?;

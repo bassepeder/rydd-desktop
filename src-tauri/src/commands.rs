@@ -5,7 +5,8 @@ use rydd_core::model::{Area, Destination, Project, Status, Task, When};
 use rydd_core::store::{NewTask, TaskDetail};
 use rydd_core::Store;
 use std::sync::Mutex;
-use tauri::{AppHandle, Emitter, State};
+use std::time::Duration;
+use tauri::{AppHandle, Emitter, Manager, State};
 
 pub struct Db(pub Mutex<Store>);
 
@@ -35,6 +36,18 @@ fn edit<T>(app: &AppHandle, db: &State<Db>, f: impl FnOnce(&mut Store) -> rusqli
 fn changed(app: &AppHandle) {
     let _ = app.emit("changed", ());
     crate::sync::soon(app);
+}
+
+// something else can write to the database too
+pub fn watch(app: &AppHandle) {
+    let app = app.clone();
+    std::thread::spawn(move || loop {
+        std::thread::sleep(Duration::from_secs(1));
+        let elsewhere = app.state::<Db>().0.lock().unwrap().changed_elsewhere();
+        if elsewhere.unwrap_or(false) {
+            changed(&app);
+        }
+    });
 }
 
 #[tauri::command]

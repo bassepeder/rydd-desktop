@@ -203,6 +203,7 @@ pub(crate) mod tests {
     use super::*;
     use crate::store::Store;
     use std::path::PathBuf;
+    use std::time::{Duration, Instant};
 
     pub(crate) struct TempDb(pub PathBuf);
 
@@ -244,5 +245,22 @@ pub(crate) mod tests {
             }
         });
         assert_eq!(version(&conn).unwrap(), migrations().len());
+    }
+
+    #[test]
+    fn a_write_waits_for_the_other_program() {
+        let file = TempDb::new();
+        let mut app = Store::open(&file.0).unwrap();
+        let other = open(&file.0).unwrap();
+        other.execute_batch("BEGIN IMMEDIATE").unwrap();
+        let start = Instant::now();
+        std::thread::scope(|s| {
+            s.spawn(move || {
+                std::thread::sleep(Duration::from_millis(200));
+                other.execute_batch("COMMIT").unwrap();
+            });
+            app.record(|s| s.add_area("Home")).unwrap();
+        });
+        assert!(start.elapsed() >= Duration::from_millis(200));
     }
 }
