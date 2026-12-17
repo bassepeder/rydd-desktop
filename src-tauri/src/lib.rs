@@ -154,6 +154,7 @@ pub fn run() {
             quick::close_quick,
             accent::accent_color,
             glass::sidebar_glass,
+            menu::sidebar_hidden,
             sync::sync_status,
             sync::sync_now,
             sync::stop_sync,

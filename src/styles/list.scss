@@ -11,6 +11,16 @@
   padding: 0 46px 24px;
 }
 
+@media (max-width: 560px) {
+  .list-scroll {
+    padding: 0 24px 24px;
+  }
+
+  .toolbar {
+    gap: 30px;
+  }
+}
+
 .list-header {
   padding-top: 56px;
   margin-bottom: 18px;

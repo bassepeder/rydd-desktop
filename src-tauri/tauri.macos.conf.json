@@ -7,7 +7,7 @@
         "title": "Rydd",
         "width": 1000,
         "height": 700,
-        "minWidth": 640,
+        "minWidth": 380,
         "minHeight": 420,
         "visible": false,
         "titleBarStyle": "Overlay",

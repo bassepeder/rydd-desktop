@@ -7,6 +7,7 @@ import { t } from "./i18n";
 import { newArea, newProject } from "./Sidebar";
 import { openPicker } from "./WhenPicker";
 import { setFinder } from "./Finder";
+import { toggleSidebar } from "./frame";
 import { followUndo } from "./undo";
 import { editing, selection, setEditing, setSelection, setView, sidebar, view, localness, keepLabel } from "./state";
 
@@ -53,6 +54,7 @@ const actions: Record<string, () => unknown> = {
   deadline: () => pickWhen("deadline"),
   move: moveSelectedTo,
   find: () => setFinder({ mode: "find", text: "" }),
+  "toggle-sidebar": toggleSidebar,
   "add-issue": () => setFinder({ mode: "issues", destination: here() }),
 };
 

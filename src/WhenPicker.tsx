@@ -29,7 +29,8 @@ export function openPicker(
   const r = anchor?.getBoundingClientRect();
   const x = r ? r.left : window.innerWidth / 2 - 120;
   const y = r ? r.bottom + 6 : 120;
-  setPicker({ mode, uids, project, x, y, onPick });
+  // stays inside a narrow window
+  setPicker({ mode, uids, project, x: Math.max(8, Math.min(x, window.innerWidth - 244)), y, onPick });
 }
 
 function firstDayOfWeek(): number {

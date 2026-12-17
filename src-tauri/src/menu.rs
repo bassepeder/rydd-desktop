@@ -1,5 +1,21 @@
 use tauri::menu::{AboutMetadata, Menu, MenuItem, PredefinedMenuItem, Submenu};
-use tauri::{AppHandle, Wry};
+use tauri::{AppHandle, Manager, State, Wry};
+
+pub struct SidebarItem(MenuItem<Wry>);
+
+fn sidebar_text(hidden: bool) -> &'static str {
+    match (hidden, crate::norwegian()) {
+        (false, false) => "Hide Sidebar",
+        (true, false) => "Show Sidebar",
+        (false, true) => "Skjul sidepanel",
+        (true, true) => "Vis sidepanel",
+    }
+}
+
+#[tauri::command]
+pub fn sidebar_hidden(item: State<SidebarItem>, hidden: bool) {
+    let _ = item.0.set_text(sidebar_text(hidden));
+}
 
 pub fn build(app: &AppHandle, norwegian: bool) -> tauri::Result<Menu<Wry>> {
     let tr = |en: &'static str, nb: &'static str| if norwegian { nb } else { en };
@@ -81,6 +97,8 @@ pub fn build(app: &AppHandle, norwegian: bool) -> tauri::Result<Menu<Wry>> {
         ],
     )?;
 
+    let toggle = item("toggle-sidebar", sidebar_text(false), Some(if cfg!(target_os = "macos") { "Ctrl+Cmd+S" } else { "Ctrl+Alt+S" }))?;
+    app.manage(SidebarItem(toggle.clone()));
     let view = Submenu::with_items(
         app,
         tr("View", "Vis"),
@@ -92,6 +110,8 @@ pub fn build(app: &AppHandle, norwegian: bool) -> tauri::Result<Menu<Wry>> {
             &item("go-anytime", tr("Anytime", "Når som helst"), Some("CmdOrCtrl+4"))?,
             &item("go-someday", tr("Someday", "En gang"), Some("CmdOrCtrl+5"))?,
             &item("go-logbook", tr("Logbook", "Loggbok"), Some("CmdOrCtrl+6"))?,
+            &sep()?,
+            &toggle,
             &sep()?,
             &PredefinedMenuItem::fullscreen(app, Some(tr("Enter Full Screen", "Bruk fullskjerm")))?,
         ],

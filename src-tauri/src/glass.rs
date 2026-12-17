@@ -50,8 +50,15 @@ mod mac {
         let inset = if floating { INSET } else { 0.0 };
         let frame = NSRect::new(NSPoint::new(inset, inset), NSSize::new(width - inset, height - 2.0 * inset));
         GLASS.with_borrow_mut(|glass| {
+            let hidden = width <= 0.0;
             if let Some(glass) = glass {
-                glass.setFrame(frame);
+                glass.setHidden(hidden);
+                if !hidden {
+                    glass.setFrame(frame);
+                }
+                return;
+            }
+            if hidden {
                 return;
             }
             let view = NSGlassEffectView::initWithFrame(mtm.alloc(), frame);
