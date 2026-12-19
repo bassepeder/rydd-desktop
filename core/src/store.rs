@@ -709,21 +709,36 @@ impl Store {
         self.transaction(|s| s.set_tags_inner(task, titles))
     }
 
-    pub fn rename_tag(&self, uid: &str, title: &str) -> Result<()> {
-        let title = title.trim();
-        let taken: Option<String> = self
-            .conn
-            .query_row("SELECT uid FROM tags WHERE title = ?1 AND uid != ?2", params![title, uid], |r| r.get(0))
-            .optional()?;
-        if title.is_empty() || taken.is_some() {
-            return Ok(());
-        }
-        self.conn.execute("UPDATE tags SET title = ?2 WHERE uid = ?1", params![uid, title])?;
-        Ok(())
+    fn find_tag(&self, title: &str) -> Result<Option<String>> {
+        self.conn.query_row("SELECT uid FROM tags WHERE title = ?1", [title.trim()], |r| r.get(0)).optional()
     }
 
-    pub fn delete_tag(&self, uid: &str) -> Result<()> {
-        self.conn.execute("DELETE FROM tags WHERE uid = ?1", [uid])?;
+    // to a name that's taken, the two become one
+    pub fn rename_tag(&mut self, from: &str, to: &str) -> Result<()> {
+        let to = to.trim();
+        let Some(uid) = self.find_tag(from)? else { return Ok(()) };
+        if to.is_empty() {
+            return Ok(());
+        }
+        self.transaction(|s| {
+            match s.find_tag(to)? {
+                Some(other) if other != uid => {
+                    s.conn.execute(
+                        "INSERT OR IGNORE INTO task_tags (task, tag) SELECT task, ?2 FROM task_tags WHERE tag = ?1",
+                        params![uid, other],
+                    )?;
+                    s.conn.execute("DELETE FROM tags WHERE uid = ?1", [&uid])?;
+                }
+                _ => {
+                    s.conn.execute("UPDATE tags SET title = ?2 WHERE uid = ?1", params![uid, to])?;
+                }
+            }
+            Ok(())
+        })
+    }
+
+    pub fn delete_tag(&self, title: &str) -> Result<()> {
+        self.conn.execute("DELETE FROM tags WHERE title = ?1", [title.trim()])?;
         Ok(())
     }
 
@@ -982,6 +997,32 @@ mod tests {
         assert_eq!(s.task_tags(&b).unwrap(), vec!["Errand".to_string()]);
         s.set_tags(&a, &[]).unwrap();
         assert!(s.task_tags(&a).unwrap().is_empty());
+    }
+
+    #[test]
+    fn renaming_a_tag_to_one_that_exists_merges_them() {
+        let mut s = Store::in_memory().unwrap();
+        let today = day("2025-01-02");
+        let a = s.add_task(NewTask { title: "A".into(), tags: vec!["Errand".into()], ..Default::default() }, today).unwrap();
+        let b = s.add_task(NewTask { title: "B".into(), tags: vec!["Shop".into(), "Errand".into()], ..Default::default() }, today).unwrap();
+        s.rename_tag("errand", " Shop ").unwrap();
+        assert_eq!(s.tags().unwrap().len(), 1);
+        assert_eq!(s.task_tags(&a).unwrap(), vec!["Shop".to_string()]);
+        assert_eq!(s.task_tags(&b).unwrap(), vec!["Shop".to_string()]);
+        s.rename_tag("shop", "shop").unwrap();
+        assert_eq!(s.task_tags(&a).unwrap(), vec!["shop".to_string()]);
+        s.rename_tag("shop", "").unwrap();
+        assert_eq!(s.task_tags(&a).unwrap(), vec!["shop".to_string()]);
+    }
+
+    #[test]
+    fn a_deleted_tag_comes_off_its_to_dos() {
+        let mut s = Store::in_memory().unwrap();
+        let today = day("2025-01-02");
+        let a = s.add_task(NewTask { title: "A".into(), tags: vec!["Errand".into(), "Home".into()], ..Default::default() }, today).unwrap();
+        s.delete_tag("errand").unwrap();
+        assert_eq!(s.task_tags(&a).unwrap(), vec!["Home".to_string()]);
+        assert_eq!(s.tags().unwrap().len(), 1);
     }
 
     #[test]

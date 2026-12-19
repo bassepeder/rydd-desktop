@@ -154,6 +154,21 @@ mod tests {
     }
 
     #[test]
+    fn undo_brings_back_a_deleted_or_merged_tag() {
+        let mut s = Store::in_memory().unwrap();
+        let task = NewTask { title: "Pack".into(), tags: vec!["Errand".into(), "Home".into()], ..Default::default() };
+        let a = s.record(|s| s.add_task(task, today())).unwrap();
+        s.record(|s| s.delete_tag("Errand")).unwrap();
+        assert_eq!(s.task_tags(&a).unwrap(), vec!["Home".to_string()]);
+        assert!(s.undo().unwrap());
+        assert_eq!(s.task_tags(&a).unwrap().len(), 2);
+        s.record(|s| s.rename_tag("Errand", "Home")).unwrap();
+        assert_eq!(s.task_tags(&a).unwrap(), vec!["Home".to_string()]);
+        assert!(s.undo().unwrap());
+        assert_eq!(s.task_tags(&a).unwrap().len(), 2);
+    }
+
+    #[test]
     fn undo_leaves_a_later_title_change_alone() {
         let mut s = Store::in_memory().unwrap();
         let a = add(&mut s, "Buy milk");

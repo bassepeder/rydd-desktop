@@ -1,4 +1,4 @@
-import { createEffect, createMemo, createSignal, flush, For, Match, Show, Switch } from "solid-js";
+import { createEffect, createMemo, createSignal, flush, For, Match, onSettled, Show, Switch } from "solid-js";
 import type { JSX } from "@solidjs/web";
 import { api, Destination, Header, NewTask, Project, ProjectRow, Section, TaskRow } from "./api";
 import { addDays, capital, formatMonth, formatMonthYear, formatWeekday, parseDay, todayString } from "./format";
@@ -45,7 +45,7 @@ import {
 import TaskRowView from "./TaskRow";
 import TaskEditor from "./TaskEditor";
 import { startDrag } from "./drag";
-import { headingMenu, projectMenu, areaMenu, rowMenu } from "./menu";
+import { headingMenu, projectMenu, areaMenu, rowMenu, tagMenu } from "./menu";
 import { moveSelectedTo, pickWhen, selectedTasks } from "./actions";
 import { setFinder } from "./Finder";
 
@@ -341,6 +341,38 @@ function ListTitle(props: { project: Project | null; areaTitle: string | null })
   );
 }
 
+function TagName(props: { tag: string; done: (to: string | null) => void }) {
+  let input: HTMLInputElement | undefined;
+  let finished = false;
+  const finish = (to: string | null) => {
+    if (finished) return;
+    finished = true;
+    props.done(to && to.trim() && to.trim() !== props.tag ? to.trim() : null);
+  };
+  onSettled(() => {
+    requestAnimationFrame(() => {
+      input?.focus();
+      input?.select();
+    });
+  });
+  return (
+    <input
+      ref={(el) => (input = el)}
+      class="tag-name"
+      value={props.tag}
+      size={Math.max(props.tag.length, 3)}
+      autocorrect="off"
+      spellcheck={false}
+      onInput={(e) => (e.currentTarget.size = Math.max(e.currentTarget.value.length, 3))}
+      onBlur={(e) => finish(e.currentTarget.value)}
+      onKeyDown={(e) => {
+        if (e.key === "Enter") finish(e.currentTarget.value);
+        if (e.key === "Escape") finish(null);
+      }}
+    />
+  );
+}
+
 export default function ListView() {
   const [project, setProject] = createSignal<Project | null>(null);
   const [areaTitle, setAreaTitle] = createSignal<string | null>(null);
@@ -359,6 +391,16 @@ export default function ListView() {
   const itemByUid = createMemo(() => new Map(items().map((i) => [i.uid, i])));
 
   const tagsHere = createMemo(() => [...new Set(taskRows().flatMap((r) => r.tags))].sort((a, b) => a.localeCompare(b)));
+  const [renaming, setRenaming] = createSignal<string | null>(null);
+  const renameTag = async (from: string, to: string | null) => {
+    setRenaming(null);
+    if (!to) return;
+    await api.renameTag(from, to);
+    if (tagFilter() !== from) return;
+    await reload();
+    // merged into a tag that was already there, it keeps that one's capitals
+    setTagFilter(tagsHere().find((x) => x === to) ?? tagsHere().find((x) => x.toLowerCase() === to.toLowerCase()) ?? null);
+  };
   const shown = (uid: string) => {
     const tag = tagFilter();
     const item = itemByUid().get(uid);
@@ -379,9 +421,20 @@ export default function ListView() {
             </button>
             <For each={tagsHere()}>
               {(tag) => (
-                <button class={{ selected: tagFilter() === tag }} onClick={() => setTagFilter(tagFilter() === tag ? null : tag)}>
-                  {tag}
-                </button>
+                <Show
+                  when={renaming() === tag}
+                  fallback={
+                    <button
+                      class={{ selected: tagFilter() === tag }}
+                      onClick={() => setTagFilter(tagFilter() === tag ? null : tag)}
+                      onContextMenu={(e) => (e.preventDefault(), tagMenu(tag, () => setRenaming(tag)))}
+                    >
+                      {tag}
+                    </button>
+                  }
+                >
+                  <TagName tag={tag} done={(to) => renameTag(tag, to)} />
+                </Show>
               )}
             </For>
           </div>

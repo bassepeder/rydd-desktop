@@ -220,6 +220,16 @@ pub fn set_tags(app: AppHandle, db: State<Db>, uid: String, tags: Vec<String>) -
 }
 
 #[tauri::command]
+pub fn rename_tag(app: AppHandle, db: State<Db>, from: String, to: String) -> Res<()> {
+    write(&app, &db, |s| s.rename_tag(&from, &to))
+}
+
+#[tauri::command]
+pub fn delete_tag(app: AppHandle, db: State<Db>, title: String) -> Res<()> {
+    write(&app, &db, |s| s.delete_tag(&title))
+}
+
+#[tauri::command]
 pub fn add_heading(app: AppHandle, db: State<Db>, project: String, title: String, after: Option<String>) -> Res<String> {
     write(&app, &db, |s| s.add_heading(&project, &title, after.as_deref()))
 }

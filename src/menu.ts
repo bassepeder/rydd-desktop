@@ -9,7 +9,7 @@ import { openPicker } from "./WhenPicker";
 import { setFinder } from "./Finder";
 import { toggleSidebar } from "./frame";
 import { followUndo } from "./undo";
-import { editing, selection, setEditing, setSelection, setView, sidebar, view, localness, keepLabel } from "./state";
+import { editing, selection, setEditing, setSelection, setTagFilter, setView, sidebar, tagFilter, view, localness, keepLabel } from "./state";
 
 const go: Record<string, View> = {
   "go-inbox": { kind: "inbox" },
@@ -168,6 +168,19 @@ export async function areaMenu(uid: string) {
 
 export async function headingMenu(uid: string) {
   const menu = await Menu.new({ items: [await item(t("deleteHeading"), () => api.deleteHeading(uid))] });
+  menu.popup();
+}
+
+export async function tagMenu(tag: string, rename: () => void) {
+  const menu = await Menu.new({
+    items: [
+      await item(t("renameTag"), rename),
+      await item(t("deleteTag"), async () => {
+        if (tagFilter() === tag) setTagFilter(null);
+        await api.deleteTag(tag);
+      }),
+    ],
+  });
   menu.popup();
 }
 

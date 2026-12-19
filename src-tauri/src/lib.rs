@@ -125,6 +125,8 @@ pub fn run() {
             move_item,
             delete_item,
             set_tags,
+            rename_tag,
+            delete_tag,
             add_heading,
             rename_heading,
             delete_heading,
