@@ -15,7 +15,7 @@ use tauri::plugin::Builder as PluginBuilder;
 use tauri_plugin_dialog::{DialogExt, MessageDialogButtons};
 use tauri_plugin_window_state::StateFlags;
 
-fn locale() -> String {
+pub fn locale() -> String {
     sys_locale::get_locale().unwrap_or_else(|| "en".into())
 }
 

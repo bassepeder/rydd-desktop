@@ -285,6 +285,11 @@ impl Store {
         Ok(found)
     }
 
+    pub fn uids(&self) -> Result<Vec<String>> {
+        let mut stmt = self.conn.prepare("SELECT uid FROM tasks WHERE trashed_at IS NULL")?;
+        stmt.query_map([], |r| r.get(0))?.collect()
+    }
+
     pub fn logged(&self, project: Option<&str>, limit: u32) -> Result<Vec<Task>> {
         match project {
             Some(p) => self.tasks_where(
