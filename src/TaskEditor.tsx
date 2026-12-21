@@ -7,6 +7,7 @@ import { keep, setEditing } from "./state";
 import { Checkbox } from "./TaskRow";
 import Checklist from "./Checklist";
 import Tags from "./Tags";
+import Notes from "./Notes";
 import { openPicker } from "./WhenPicker";
 
 export default function TaskEditor(props: { uid: string }) {
@@ -15,7 +16,6 @@ export default function TaskEditor(props: { uid: string }) {
   const [notes, setNotes] = createSignal("");
   const [editingTags, setEditingTags] = createSignal(false);
   let titleEl: HTMLInputElement | undefined;
-  let notesEl: HTMLTextAreaElement | undefined;
   let saved = { title: "", notes: "" };
 
   const load = async () => {
@@ -32,7 +32,6 @@ export default function TaskEditor(props: { uid: string }) {
       setTitle(d.task.title);
       setNotes(d.task.notes);
       requestAnimationFrame(() => {
-        grow();
         titleEl?.focus();
         titleEl?.setSelectionRange(titleEl.value.length, titleEl.value.length);
       });
@@ -54,12 +53,6 @@ export default function TaskEditor(props: { uid: string }) {
     if (title() !== saved.title) api.setTitle(props.uid, title());
     if (notes() !== saved.notes) api.setNotes(props.uid, notes());
     saved = { title: title(), notes: notes() };
-  };
-
-  const grow = () => {
-    if (!notesEl) return;
-    notesEl.style.height = "auto";
-    notesEl.style.height = notesEl.scrollHeight + "px";
   };
 
   const close = () => setEditing(null);
@@ -92,16 +85,11 @@ export default function TaskEditor(props: { uid: string }) {
           }}
         />
       </div>
-      <textarea
-        ref={(el) => (notesEl = el)}
+      <Notes
         class="card-notes"
-        rows={1}
         value={notes()}
         placeholder={t("notes")}
-        onInput={(e) => {
-          setNotes(e.currentTarget.value);
-          grow();
-        }}
+        onInput={setNotes}
         onBlur={save}
         onKeyDown={(e) => {
           if (e.key === "Escape") close();

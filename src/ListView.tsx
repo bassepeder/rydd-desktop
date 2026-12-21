@@ -44,6 +44,7 @@ import {
 } from "./state";
 import TaskRowView from "./TaskRow";
 import TaskEditor from "./TaskEditor";
+import Notes from "./Notes";
 import { startDrag } from "./drag";
 import { headingMenu, projectMenu, areaMenu, rowMenu, tagMenu } from "./menu";
 import { moveSelectedTo, pickWhen, selectedTasks } from "./actions";
@@ -269,15 +270,6 @@ function ListTitle(props: { project: Project | null; areaTitle: string | null })
     const all = [...(side?.projects ?? []), ...(side?.areas.flatMap((a) => a.projects) ?? [])];
     return all.find((x) => x.uid === p.uid)?.progress ?? 0;
   };
-  let notesEl: HTMLTextAreaElement | undefined;
-  const grow = () => {
-    if (!notesEl) return;
-    notesEl.style.height = "auto";
-    notesEl.style.height = notesEl.scrollHeight + "px";
-  };
-  createEffect(notes, () => {
-    requestAnimationFrame(grow);
-  });
   return (
     <header class="list-header">
       <Show
@@ -320,16 +312,11 @@ function ListTitle(props: { project: Project | null; areaTitle: string | null })
           </button>
         </h1>
         <Show when={v().kind === "project"}>
-          <textarea
-            ref={(el) => (notesEl = el)}
+          <Notes
             class="list-notes"
-            rows={1}
             value={notes()}
             placeholder={t("notes")}
-            onInput={(e) => {
-              setNotes(e.currentTarget.value);
-              grow();
-            }}
+            onInput={setNotes}
             onBlur={() => {
               const cur = v();
               if (cur.kind === "project" && notes() !== props.project?.notes) api.projectNotes(cur.uid, notes());
