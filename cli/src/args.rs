@@ -25,11 +25,13 @@ pub enum Command {
 #[derive(Debug, PartialEq)]
 pub struct Args {
     pub db: Option<PathBuf>,
+    pub json: bool,
     pub command: Command,
 }
 
 pub fn parse(args: &[String]) -> Result<Args, String> {
     let mut db = None;
+    let mut json = false;
     let mut add = Add::default();
     let mut for_add = None;
     let mut words: Vec<String> = vec![];
@@ -50,6 +52,10 @@ pub fn parse(args: &[String]) -> Result<Args, String> {
         let command = match name {
             "-h" | "--help" => Command::Help,
             "-V" | "--version" => Command::Version,
+            "--json" => {
+                json = true;
+                continue;
+            }
             "--db" | "--when" | "--deadline" | "--list" | "--tags" | "--notes" => {
                 let value = inline.or_else(|| rest.next().cloned()).ok_or_else(|| format!("{name} needs a value."))?;
                 match name {
@@ -69,7 +75,7 @@ pub fn parse(args: &[String]) -> Result<Args, String> {
                 return Err(format!("Unknown option {arg}. Put -- before a title that starts with a dash."));
             }
         };
-        return Ok(Args { db, command });
+        return Ok(Args { db, json, command });
     }
     let name = if words.is_empty() { String::new() } else { words.remove(0) };
     let text = words.join(" ").trim().to_string();
@@ -100,5 +106,5 @@ pub fn parse(args: &[String]) -> Result<Args, String> {
         }
         other => return Err(format!("Unknown command “{other}”. See rydd help.")),
     };
-    Ok(Args { db, command })
+    Ok(Args { db, json, command })
 }

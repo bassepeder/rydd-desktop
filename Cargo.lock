@@ -3391,6 +3391,8 @@ dependencies = [
  "chrono",
  "dirs",
  "rydd-core",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]

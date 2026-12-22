@@ -44,6 +44,7 @@ Usage: rydd <command>
   done <id>...      Tick off to-dos
   search <text>
 
+--json prints the to-dos as JSON, for scripts.
 Without a command, Rydd opens its window.
 --db or RYDD_DB uses another database than the app's.
 ";

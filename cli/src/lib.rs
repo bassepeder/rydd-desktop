@@ -1,4 +1,5 @@
 mod args;
+mod json;
 mod text;
 
 use args::{Add, Command};
@@ -28,7 +29,7 @@ pub fn run(args: &[String], locale: &str, version: &str) -> i32 {
         command => {
             let mut store = open(a.db)?;
             let today = chrono::Local::now().date_naive();
-            let mut cli = Cli { store: &mut store, dates: DateParser::new(&english(locale)), today };
+            let mut cli = Cli { store: &mut store, dates: DateParser::new(&english(locale)), today, json: a.json };
             cli.answer(command, &mut std::io::stdin().lock())
         }
     });
@@ -72,6 +73,7 @@ struct Cli<'a> {
     store: &'a mut Store,
     dates: DateParser,
     today: NaiveDate,
+    json: bool,
 }
 
 struct Line {
@@ -102,10 +104,10 @@ impl Cli<'_> {
             Command::Done(ids) => self.done(&ids),
             Command::Search(text) => {
                 let found = self.store.search(&text).map_err(err)?;
-                if found.is_empty() {
+                if found.is_empty() && !self.json {
                     return Err(format!("Nothing found for “{text}”."));
                 }
-                self.tasks(&found)
+                self.print(&found)
             }
             Command::Help | Command::Version => Ok(String::new()),
         }
@@ -143,7 +145,7 @@ impl Cli<'_> {
             added.extend(self.store.task(&uid).map_err(err)?);
         }
         added.reverse();
-        self.tasks(&added)
+        self.print(&added)
     }
 
     fn date(&self, text: &str) -> Result<Suggestion, String> {
@@ -177,7 +179,7 @@ impl Cli<'_> {
         let open: Vec<String> = tasks.iter().filter(|t| t.is_open()).map(|t| t.uid.clone()).collect();
         self.store.set_status(&open, Status::Completed, self.today).map_err(err)?;
         let after = tasks.iter().filter_map(|t| self.store.task(&t.uid).transpose()).collect::<Result<Vec<_>, _>>().map_err(err)?;
-        self.tasks(&after)
+        self.print(&after)
     }
 
     fn find(&self, id: &str) -> Result<Task, String> {
@@ -224,6 +226,10 @@ impl Cli<'_> {
         Line { mark: mark(row.status), id: ids.get(&row.uid).unwrap_or(&row.uid).clone(), title, details }
     }
 
+    fn print(&self, tasks: &[Task]) -> Result<String, String> {
+        if self.json { json::list(self.store, tasks).map_err(err) } else { self.tasks(tasks) }
+    }
+
     fn tasks(&self, tasks: &[Task]) -> Result<String, String> {
         let s = self.store.snapshot(&[]).map_err(err)?;
         let ids = self.short_ids()?;
@@ -237,6 +243,15 @@ impl Cli<'_> {
 
     fn list(&self, view: &View) -> Result<String, String> {
         let sections = self.store.list(view, &[], false, false, self.today).map_err(err)?;
+        if self.json {
+            let mut tasks = vec![];
+            for item in sections.iter().flat_map(|s| &s.items) {
+                if let Item::Task(row) = item {
+                    tasks.extend(self.store.task(&row.uid).map_err(err)?);
+                }
+            }
+            return self.print(&tasks);
+        }
         let reminders: HashMap<String, String> = self
             .store
             .snapshot(&[])
@@ -275,6 +290,9 @@ impl Cli<'_> {
 
     fn show(&self, id: &str) -> Result<String, String> {
         let t = self.find(id)?;
+        if self.json {
+            return json::one(self.store, &t).map_err(err);
+        }
         let s = self.store.snapshot(&[]).map_err(err)?;
         let line = self.task_line(&s, &t, &self.short_ids()?);
         let mut out = format!("{} {}\n", line.mark, line.title);
@@ -334,8 +352,8 @@ mod tests {
 
     fn rydd_with(store: &mut Store, words: &[&str], input: &str) -> Result<String, String> {
         let words: Vec<String> = words.iter().map(|w| w.to_string()).collect();
-        let command = args::parse(&words)?.command;
-        Cli { store, dates: DateParser::new("en-GB"), today: today() }.answer(command, &mut input.as_bytes())
+        let args = args::parse(&words)?;
+        Cli { store, dates: DateParser::new("en-GB"), today: today(), json: args.json }.answer(args.command, &mut input.as_bytes())
     }
 
     fn rydd(store: &mut Store, words: &[&str]) -> Result<String, String> {
@@ -411,7 +429,7 @@ mod tests {
     fn ids_get_longer_when_they_start_the_same() {
         let mut s = Store::in_memory().unwrap();
         let uids: Vec<String> = (0..2000).map(|i| s.add_task(NewTask { title: i.to_string(), ..Default::default() }, today()).unwrap()).collect();
-        let cli = Cli { store: &mut s, dates: DateParser::new("en"), today: today() };
+        let cli = Cli { store: &mut s, dates: DateParser::new("en"), today: today(), json: false };
         let ids = cli.short_ids().unwrap();
         for uid in &uids {
             let short = &ids[uid];
@@ -455,6 +473,54 @@ mod tests {
         assert_eq!(monday("nb-NO"), When::On { date: "2026-12-21".parse().unwrap() });
         assert_eq!(english("en_US"), "en-US");
         assert_eq!(english("nb"), "en");
+    }
+
+    #[test]
+    fn json_has_the_same_fields_every_time() {
+        let mut s = Store::in_memory().unwrap();
+        s.add_project(None, "Cabin").unwrap();
+        let words = ["add", "Pack", "--when", "fri 8pm", "--list", "Cabin", "--tags", "Travel", "--deadline", "fri", "--notes", "Warm\nclothes", "--json"];
+        let out = rydd(&mut s, &words).unwrap();
+        let uid = &s.search("pack").unwrap()[0].uid;
+        assert_eq!(
+            out,
+            format!(
+                r#"[
+  {{
+    "id": "{uid}",
+    "title": "Pack",
+    "notes": "Warm\nclothes",
+    "status": "open",
+    "inbox": false,
+    "project": "Cabin",
+    "area": null,
+    "date": "2026-12-18",
+    "evening": false,
+    "someday": false,
+    "reminder": "20:00",
+    "deadline": "2026-12-18",
+    "tags": [
+      "Travel"
+    ],
+    "checklist": [],
+    "completedAt": null
+  }}
+]
+"#
+            )
+        );
+        assert_eq!(rydd(&mut s, &["upcoming", "--json"]).unwrap(), out);
+        let one: serde_json::Value = serde_json::from_str(&rydd(&mut s, &["show", uid, "--json"]).unwrap()).unwrap();
+        assert_eq!(one, serde_json::from_str::<serde_json::Value>(&out).unwrap()[0]);
+    }
+
+    #[test]
+    fn json_is_empty_when_nothing_is_there() {
+        let mut s = Store::in_memory().unwrap();
+        s.add_project(None, "Cabin").unwrap();
+        assert_eq!(rydd(&mut s, &["anytime", "--json"]).unwrap(), "[]\n");
+        assert_eq!(rydd(&mut s, &["search", "boots", "--json"]).unwrap(), "[]\n");
+        assert!(rydd(&mut s, &["show", "abcd", "--json"]).is_err());
     }
 
     #[test]
