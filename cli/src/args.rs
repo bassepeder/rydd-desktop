@@ -17,6 +17,9 @@ pub enum Command {
     Version,
     Add(Add),
     List(View),
+    Show(String),
+    Done(Vec<String>),
+    Search(String),
 }
 
 #[derive(Debug, PartialEq)]
@@ -87,6 +90,14 @@ pub fn parse(args: &[String]) -> Result<Args, String> {
         "anytime" => Command::List(View::Anytime),
         "someday" => Command::List(View::Someday),
         "logbook" => Command::List(View::Logbook),
+        "show" | "done" => {
+            needs("Which to-do? Use the id from a list, like 3f9a.")?;
+            if name == "done" { Command::Done(words) } else { Command::Show(text) }
+        }
+        "search" => {
+            needs("Search for what?")?;
+            Command::Search(text)
+        }
         other => return Err(format!("Unknown command “{other}”. See rydd help.")),
     };
     Ok(Args { db, command })

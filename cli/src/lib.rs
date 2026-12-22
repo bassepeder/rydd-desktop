@@ -7,7 +7,7 @@ use rydd_core::Store;
 use rydd_core::dates::{DateParser, Suggestion};
 use rydd_core::db::OpenError;
 use rydd_core::lists::{Header, Item, TaskRow, View};
-use rydd_core::model::{Destination, Status, Task, When};
+use rydd_core::model::{Destination, Start, Status, Task, When};
 use rydd_core::store::{NewTask, Snapshot};
 use std::collections::HashMap;
 use std::io::{BufRead, Write};
@@ -98,6 +98,15 @@ impl Cli<'_> {
         match command {
             Command::Add(add) => self.add(add, input),
             Command::List(view) => self.list(&view),
+            Command::Show(id) => self.show(&id),
+            Command::Done(ids) => self.done(&ids),
+            Command::Search(text) => {
+                let found = self.store.search(&text).map_err(err)?;
+                if found.is_empty() {
+                    return Err(format!("Nothing found for “{text}”."));
+                }
+                self.tasks(&found)
+            }
             Command::Help | Command::Version => Ok(String::new()),
         }
     }
@@ -159,6 +168,32 @@ impl Cli<'_> {
             1 => Ok(found.remove(0)),
             0 => Err(format!("No project or area called “{name}”.")),
             _ => Err(format!("More than one list is called “{name}”.")),
+        }
+    }
+
+    fn done(&mut self, ids: &[String]) -> Result<String, String> {
+        // all of them first, so a typo doesn't leave half of them ticked off
+        let tasks = ids.iter().map(|id| self.find(id)).collect::<Result<Vec<_>, _>>()?;
+        let open: Vec<String> = tasks.iter().filter(|t| t.is_open()).map(|t| t.uid.clone()).collect();
+        self.store.set_status(&open, Status::Completed, self.today).map_err(err)?;
+        let after = tasks.iter().filter_map(|t| self.store.task(&t.uid).transpose()).collect::<Result<Vec<_>, _>>().map_err(err)?;
+        self.tasks(&after)
+    }
+
+    fn find(&self, id: &str) -> Result<Task, String> {
+        let start = id.to_lowercase();
+        let mut found = vec![];
+        for uid in self.store.uids().map_err(err)?.iter().filter(|u| u.to_lowercase().starts_with(&start)) {
+            found.extend(self.store.task(uid).map_err(err)?);
+        }
+        match found.len() {
+            1 => Ok(found.remove(0)),
+            0 => Err(format!("No to-do has an id that starts with “{id}”.")),
+            _ => {
+                found.truncate(10);
+                let which = format!("More than one to-do starts with “{id}”:");
+                Err(format!("{which}\n{}", self.tasks(&found)?))
+            }
         }
     }
 
@@ -236,6 +271,46 @@ impl Cli<'_> {
             return Ok("Nothing here.\n".into());
         }
         Ok(out.join("\n"))
+    }
+
+    fn show(&self, id: &str) -> Result<String, String> {
+        let t = self.find(id)?;
+        let s = self.store.snapshot(&[]).map_err(err)?;
+        let line = self.task_line(&s, &t, &self.short_ids()?);
+        let mut out = format!("{} {}\n", line.mark, line.title);
+        let Item::Task(row) = s.row(&t, true, false, true) else { unreachable!() };
+        let when = match (t.start, t.start_date) {
+            (Start::Someday, _) => Some("Someday".to_string()),
+            (_, Some(d)) if t.evening && d <= self.today => Some("This Evening".to_string()),
+            (_, Some(d)) => Some(text::day(d, self.today)),
+            _ => None,
+        };
+        let when = when.map(|w| t.reminder.as_ref().map_or(w.clone(), |r| format!("{w} {r}")));
+        let list = row.parent.as_deref().map(clean).or_else(|| (t.start == Start::Inbox).then(|| "Inbox".into()));
+        let tags = row.tags.iter().map(|x| clean(x)).collect::<Vec<_>>().join(", ");
+        for (name, value) in [
+            ("id", Some(line.id)),
+            ("list", list),
+            ("when", when),
+            ("deadline", t.deadline.map(|d| text::day(d, self.today))),
+            ("tags", Some(tags).filter(|x| !x.is_empty())),
+        ] {
+            if let Some(value) = value {
+                out += &format!("    {name:<10}{value}\n");
+            }
+        }
+        if !t.notes.trim().is_empty() {
+            let notes = t.notes.trim().lines().map(|l| format!("    {}", clean(l)).trim_end().to_string()).collect::<Vec<_>>();
+            out += &format!("\n{}\n", notes.join("\n"));
+        }
+        let items = self.store.checklist(&t.uid).map_err(err)?;
+        if !items.is_empty() {
+            out.push('\n');
+        }
+        for item in items {
+            out += &format!("    {} {}\n", if item.done { "[x]" } else { "[ ]" }, clean(&item.title));
+        }
+        Ok(out)
     }
 }
 
@@ -320,6 +395,19 @@ mod tests {
     }
 
     #[test]
+    fn ticks_off_by_the_start_of_an_id() {
+        let mut s = Store::in_memory().unwrap();
+        let a = id(&rydd(&mut s, &["add", "A"]).unwrap());
+        let b = id(&rydd(&mut s, &["add", "B"]).unwrap());
+        assert!(rydd(&mut s, &["done", &a, "zzzz"]).is_err());
+        assert!(s.search("A").unwrap()[0].is_open());
+        assert_eq!(rydd(&mut s, &["done", &a.to_uppercase(), &b]).unwrap(), format!("[x] {a}  A\n[x] {b}  B\n"));
+        let at = s.search("A").unwrap()[0].completed_at;
+        rydd(&mut s, &["done", &a]).unwrap();
+        assert_eq!(s.search("A").unwrap()[0].completed_at, at);
+    }
+
+    #[test]
     fn ids_get_longer_when_they_start_the_same() {
         let mut s = Store::in_memory().unwrap();
         let uids: Vec<String> = (0..2000).map(|i| s.add_task(NewTask { title: i.to_string(), ..Default::default() }, today()).unwrap()).collect();
@@ -330,6 +418,26 @@ mod tests {
             assert!(short.len() >= 4);
             assert_eq!(uids.iter().filter(|u| u.starts_with(short.as_str())).count(), 1);
         }
+        let clash = uids.iter().find_map(|u| uids.iter().find(|v| *v != u && v[..2] == u[..2]).map(|_| u[..2].to_string())).unwrap();
+        let Err(text) = cli.find(&clash) else { panic!() };
+        assert!(text.starts_with(&format!("More than one to-do starts with “{clash}”:\n[ ] ")));
+    }
+
+    #[test]
+    fn shows_one_to_do() {
+        let mut s = Store::in_memory().unwrap();
+        let new = NewTask {
+            title: "Pack".into(),
+            notes: "For the cabin\nand the ferry".into(),
+            checklist: vec!["Boots".into()],
+            tags: vec!["Travel".into()],
+            ..Default::default()
+        };
+        let uid = s.add_task(new, today()).unwrap();
+        assert_eq!(
+            rydd(&mut s, &["show", &uid]).unwrap(),
+            format!("[ ] Pack\n    id        {}\n    list      Inbox\n    tags      Travel\n\n    For the cabin\n    and the ferry\n\n    [ ] Boots\n", &uid[..4])
+        );
     }
 
     #[test]
@@ -338,6 +446,7 @@ mod tests {
         s.add_task(NewTask { title: "Fix \u{1b}[31mthe\u{7} bug".into(), notes: "a\u{1b}]0;x".into(), ..Default::default() }, today()).unwrap();
         let out = rydd(&mut s, &["inbox"]).unwrap();
         assert!(out.ends_with("Fix [31mthe bug\n"));
+        assert!(!rydd(&mut s, &["show", &id(&out)]).unwrap().contains('\u{1b}'));
     }
 
     #[test]

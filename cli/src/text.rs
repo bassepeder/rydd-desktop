@@ -40,6 +40,9 @@ Usage: rydd <command>
       --tags        Errand,Home
       --notes
   today             also inbox, upcoming, anytime, someday and logbook
+  show <id>         Everything about one to-do
+  done <id>...      Tick off to-dos
+  search <text>
 
 Without a command, Rydd opens its window.
 --db or RYDD_DB uses another database than the app's.
