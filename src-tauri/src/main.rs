@@ -6,5 +6,9 @@ fn main() {
     if rydd_cli::wanted(&args) {
         std::process::exit(rydd_cli::run(&args, &rydd_lib::locale(), env!("CARGO_PKG_VERSION")));
     }
+    #[cfg(target_os = "macos")]
+    if args.is_empty() && rydd_lib::terminal::open_from_link() {
+        return;
+    }
     rydd_lib::run()
 }

@@ -6,6 +6,8 @@ mod menu;
 mod quick;
 mod settings;
 mod sync;
+#[cfg(target_os = "macos")]
+pub mod terminal;
 
 use commands::*;
 use rydd_core::db::OpenError;
@@ -56,10 +58,15 @@ pub fn run() {
         )
         .menu(move |app| menu::build(app, norwegian))
         .on_menu_event(|app, event| {
-            if event.id().0 == "settings" {
-                let _ = settings::open(app);
-            } else {
-                let _ = app.emit("menu", event.id().0.as_str());
+            match event.id().0.as_str() {
+                "settings" => {
+                    let _ = settings::open(app);
+                }
+                #[cfg(target_os = "macos")]
+                "install-command" => terminal::install(app),
+                id => {
+                    let _ = app.emit("menu", id);
+                }
             }
         })
         .plugin(tauri_plugin_dialog::init())
