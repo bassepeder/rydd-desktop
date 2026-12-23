@@ -3,10 +3,21 @@ use rusqlite::Connection;
 
 const TABLES: [&str; 7] = ["areas", "projects", "headings", "tasks", "checklist", "tags", "task_tags"];
 
-#[derive(Default)]
 pub(crate) struct History {
     undo: Vec<Vec<String>>,
     redo: Vec<Vec<String>>,
+    version: i64,
+}
+
+impl History {
+    pub(crate) fn new(version: i64) -> History {
+        History { undo: vec![], redo: vec![], version }
+    }
+}
+
+// only moves when another connection writes
+pub(crate) fn data_version(conn: &Connection) -> Result<i64> {
+    conn.pragma_query_value(None, "data_version", |r| r.get(0))
 }
 
 pub(crate) fn setup(conn: &Connection) -> Result<()> {
@@ -53,6 +64,7 @@ pub(crate) fn setup(conn: &Connection) -> Result<()> {
 
 impl Store {
     pub fn record<T>(&mut self, f: impl FnOnce(&mut Store) -> Result<T>) -> Result<T> {
+        self.forget_if_changed()?;
         self.conn.execute("DELETE FROM temp.undo_log", [])?;
         let out = f(self)?;
         let step = self.take_log()?;
@@ -73,7 +85,24 @@ impl Store {
     }
 
     pub fn forget_history(&self) {
-        *self.history.borrow_mut() = History::default();
+        let mut history = self.history.borrow_mut();
+        *history = History::new(history.version);
+    }
+
+    // undoing past another program's change could overwrite it
+    fn forget_if_changed(&self) -> Result<bool> {
+        let version = data_version(&self.conn)?;
+        let mut history = self.history.borrow_mut();
+        if history.version == version {
+            return Ok(false);
+        }
+        *history = History::new(version);
+        Ok(true)
+    }
+
+    pub fn changed_elsewhere(&self) -> Result<bool> {
+        let version = data_version(&self.conn)?;
+        Ok(self.seen.replace(version) != version)
     }
 
     fn replay(&mut self, undo: bool) -> Result<bool> {
@@ -85,11 +114,19 @@ impl Store {
             let Some(step) = step else { return Ok(false) };
             self.conn.execute("DELETE FROM temp.undo_log", [])?;
             let before = self.conn.total_changes();
-            self.transaction(|s| {
+            let replayed = self.transaction(|s| {
+                // in here nothing else can write between the check and the undo
+                if s.forget_if_changed()? {
+                    return Ok(false);
+                }
                 // a step can bring back a to-do before the project it was in
                 s.conn.execute_batch("PRAGMA defer_foreign_keys = ON")?;
-                step.iter().rev().try_for_each(|sql| s.conn.execute_batch(sql))
+                step.iter().rev().try_for_each(|sql| s.conn.execute_batch(sql))?;
+                Ok(true)
             })?;
+            if !replayed {
+                return Ok(false);
+            }
             let changed = self.conn.total_changes() != before;
             let inverse = self.take_log()?;
             if !inverse.is_empty() {
@@ -113,6 +150,7 @@ impl Store {
 
 #[cfg(test)]
 mod tests {
+    use crate::db::tests::TempDb;
     use crate::model::{Destination, Status};
     use crate::store::{NewTask, Store};
     use chrono::NaiveDate;
@@ -238,5 +276,73 @@ mod tests {
         s.delete_if_blank(&blank).unwrap();
         assert!(s.undo().unwrap());
         assert!(s.task(&a).unwrap().is_none());
+    }
+
+    #[test]
+    fn undo_leaves_another_programs_change_alone() {
+        let file = TempDb::new();
+        let (mut app, mut other) = (Store::open(&file.0).unwrap(), Store::open(&file.0).unwrap());
+        let a = add(&mut app, "Call the landlord");
+        app.record(|s| s.set_status(&[a.clone()], Status::Completed, today())).unwrap();
+        other.set_status(&[a.clone()], Status::Canceled, today()).unwrap();
+        assert!(!app.undo().unwrap());
+        assert_eq!(app.task(&a).unwrap().unwrap().status, Status::Canceled);
+    }
+
+    #[test]
+    fn steps_after_another_programs_change_can_be_undone() {
+        let file = TempDb::new();
+        let (mut app, other) = (Store::open(&file.0).unwrap(), Store::open(&file.0).unwrap());
+        let a = add(&mut app, "Read");
+        other.add_area("Home").unwrap();
+        app.record(|s| s.set_status(&[a.clone()], Status::Completed, today())).unwrap();
+        assert!(app.changed_elsewhere().unwrap());
+        assert!(app.undo().unwrap());
+        assert_eq!(app.task(&a).unwrap().unwrap().status, Status::Open);
+        assert!(!app.undo().unwrap());
+        assert!(app.task(&a).unwrap().is_some());
+    }
+
+    #[test]
+    fn only_another_programs_writes_count_as_changes() {
+        let file = TempDb::new();
+        let mut app = Store::open(&file.0).unwrap();
+        add(&mut app, "Read");
+        assert!(!app.changed_elsewhere().unwrap());
+        let other = Store::open(&file.0).unwrap();
+        other.snapshot(&[]).unwrap();
+        assert!(!app.changed_elsewhere().unwrap());
+        other.add_area("Home").unwrap();
+        assert!(app.changed_elsewhere().unwrap());
+        assert!(!app.changed_elsewhere().unwrap());
+        drop(other);
+        assert!(!app.changed_elsewhere().unwrap());
+    }
+
+    #[test]
+    fn opening_the_database_leaves_a_blank_to_do_in_another_program() {
+        let file = TempDb::new();
+        let mut app = Store::open(&file.0).unwrap();
+        let blank = add(&mut app, "");
+        let other = Store::open(&file.0).unwrap();
+        assert!(app.task(&blank).unwrap().is_some());
+        other.tidy().unwrap();
+        assert!(app.task(&blank).unwrap().is_none());
+    }
+
+    #[test]
+    fn a_change_can_read_before_it_writes() {
+        let file = TempDb::new();
+        let (mut app, other) = (Store::open(&file.0).unwrap(), Store::open(&file.0).unwrap());
+        std::thread::scope(|s| {
+            app.transaction(|app| {
+                app.areas()?;
+                s.spawn(move || other.add_area("From the terminal").unwrap());
+                std::thread::sleep(std::time::Duration::from_millis(100));
+                app.add_area("From the app")
+            })
+            .unwrap();
+        });
+        assert_eq!(app.areas().unwrap().len(), 2);
     }
 }

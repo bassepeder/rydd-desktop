@@ -41,6 +41,8 @@ pub fn build(app: &AppHandle, norwegian: bool) -> tauri::Result<Menu<Wry>> {
             &PredefinedMenuItem::quit(app, Some(tr("Quit Rydd", "Avslutt Rydd")))?,
         ],
     )?;
+    #[cfg(target_os = "macos")]
+    app_menu.insert(&item("install-command", tr("Install Command Line Tool…", "Installer kommandolinjeverktøy…"), None)?, 3)?;
 
     let file = Submenu::with_items(
         app,

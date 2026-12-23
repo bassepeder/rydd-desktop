@@ -1,11 +1,12 @@
 use chrono::NaiveDate;
 use rydd_core::dates::{DateParser, Suggestion};
-use rydd_core::lists::{self, Extra, Section, Sidebar, View};
+use rydd_core::lists::{self, Section, Sidebar, View};
 use rydd_core::model::{Area, Destination, Project, Status, Task, When};
 use rydd_core::store::{NewTask, TaskDetail};
 use rydd_core::Store;
 use std::sync::Mutex;
-use tauri::{AppHandle, Emitter, State};
+use std::time::Duration;
+use tauri::{AppHandle, Emitter, Manager, State};
 
 pub struct Db(pub Mutex<Store>);
 
@@ -37,6 +38,18 @@ fn changed(app: &AppHandle) {
     crate::sync::soon(app);
 }
 
+// something else can write to the database too
+pub fn watch(app: &AppHandle) {
+    let app = app.clone();
+    std::thread::spawn(move || loop {
+        std::thread::sleep(Duration::from_secs(1));
+        let elsewhere = app.state::<Db>().0.lock().unwrap().changed_elsewhere();
+        if elsewhere.unwrap_or(false) {
+            changed(&app);
+        }
+    });
+}
+
 #[tauri::command]
 pub fn undo(app: AppHandle, db: State<Db>) -> Res<()> {
     if db.0.lock().unwrap().undo().map_err(err)? {
@@ -61,19 +74,7 @@ pub fn sidebar(db: State<Db>) -> Res<Sidebar> {
 
 #[tauri::command]
 pub fn list(db: State<Db>, view: View, keep: Vec<String>, show_later: bool, show_logged: bool) -> Res<Vec<Section>> {
-    let store = db.0.lock().unwrap();
-    let snapshot = store.snapshot(&keep).map_err(err)?;
-    let mut extra = Extra { show_later, show_logged, ..Default::default() };
-    match &view {
-        View::Logbook => {
-            extra.logged = store.logged(None, 500).map_err(err)?;
-            extra.logged_projects = store.logged_projects().map_err(err)?;
-        }
-        View::Trash => (extra.trashed, extra.trashed_projects) = store.trashed().map_err(err)?,
-        View::Project(uid) => extra.logged = store.logged(Some(uid), 500).map_err(err)?,
-        _ => {}
-    }
-    Ok(lists::build(&view, &snapshot, &extra, today()))
+    db.0.lock().unwrap().list(&view, &keep, show_later, show_logged, today()).map_err(err)
 }
 
 #[tauri::command]

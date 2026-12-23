@@ -51,4 +51,4 @@ jobs:
       # type-checks too, and the app needs dist/ to compile
       - run: pnpm build
 
-      - run: cargo test --workspace --locked
+      - run: cargo test --workspace --locked --all-features

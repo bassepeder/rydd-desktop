@@ -1,5 +1,5 @@
 use crate::model::*;
-use crate::store::Snapshot;
+use crate::store::{Result, Snapshot, Store};
 use chrono::{Datelike, Local, Months, NaiveDate, TimeZone};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
@@ -131,7 +131,7 @@ impl Snapshot {
         }
     }
 
-    fn row(&self, t: &Task, with_parent: bool, in_today: bool, show_date: bool) -> Item {
+    pub fn row(&self, t: &Task, with_parent: bool, in_today: bool, show_date: bool) -> Item {
         Item::Task(TaskRow {
             uid: t.uid.clone(),
             title: t.title.clone(),
@@ -176,6 +176,22 @@ impl Snapshot {
 
 fn section(key: impl Into<String>, header: Option<Header>, items: Vec<Item>) -> Section {
     Section { key: key.into(), header, items }
+}
+
+impl Store {
+    pub fn list(&self, view: &View, keep: &[String], show_later: bool, show_logged: bool, today: NaiveDate) -> Result<Vec<Section>> {
+        let mut extra = Extra { show_later, show_logged, ..Default::default() };
+        match view {
+            View::Logbook => {
+                extra.logged = self.logged(None, 500)?;
+                extra.logged_projects = self.logged_projects()?;
+            }
+            View::Trash => (extra.trashed, extra.trashed_projects) = self.trashed()?,
+            View::Project(uid) => extra.logged = self.logged(Some(uid), 500)?,
+            _ => {}
+        }
+        Ok(build(view, &self.snapshot(keep)?, &extra, today))
+    }
 }
 
 pub fn build(view: &View, s: &Snapshot, extra: &Extra, today: NaiveDate) -> Vec<Section> {

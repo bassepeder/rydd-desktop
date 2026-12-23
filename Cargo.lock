@@ -3416,6 +3416,7 @@ dependencies = [
  "objc2-foundation",
  "reqwest",
  "rusqlite",
+ "rydd-cli",
  "rydd-core",
  "serde",
  "serde_json",
@@ -3426,6 +3427,17 @@ dependencies = [
  "tauri-plugin-global-shortcut",
  "tauri-plugin-opener",
  "tauri-plugin-window-state",
+]
+
+[[package]]
+name = "rydd-cli"
+version = "1.0.1"
+dependencies = [
+ "chrono",
+ "dirs",
+ "rydd-core",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]
