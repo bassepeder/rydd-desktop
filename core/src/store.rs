@@ -781,6 +781,93 @@ impl Store {
         Ok(())
     }
 
+    fn save_project(&self, p: &Project) -> Result<()> {
+        self.conn.execute(
+            "INSERT INTO projects (uid, title, notes, area, start, start_date, deadline, status, sort_order, created_at, local)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)",
+            params![
+                p.uid,
+                p.title,
+                p.notes,
+                p.area,
+                p.start.as_str(),
+                p.start_date,
+                p.deadline,
+                p.status.as_str(),
+                p.sort_order,
+                p.created_at,
+                p.local
+            ],
+        )?;
+        Ok(())
+    }
+
+    fn new_project(&self, title: &str, area: Option<String>, local: bool) -> Result<Project> {
+        let max: Option<f64> = self.conn.query_row("SELECT MAX(sort_order) FROM projects", [], |r| r.get(0))?;
+        Ok(Project {
+            uid: new_uid(),
+            title: title.to_string(),
+            notes: String::new(),
+            area,
+            start: Start::Anytime,
+            start_date: None,
+            deadline: None,
+            status: Status::Open,
+            completed_at: None,
+            trashed_at: None,
+            sort_order: max.unwrap_or(0.0) + 1.0,
+            created_at: now_millis(),
+            local,
+        })
+    }
+
+    // the checklist becomes its to-dos, and they get its tags
+    pub fn task_to_project(&mut self, uid: &str) -> Result<Option<String>> {
+        let Some(t) = self.task(uid)?.filter(|t| t.is_open() && t.trashed_at.is_none()) else { return Ok(None) };
+        let parent = match &t.project {
+            Some(p) => self.project(p)?,
+            None => None,
+        };
+        let area = parent.as_ref().map_or(t.area.clone(), |p| p.area.clone());
+        let items = self.checklist(uid)?;
+        let tags = self.task_tags(uid)?;
+        self.transaction(|s| {
+            let mut project = s.new_project(&t.title, area, parent.is_some_and(|p| p.local))?;
+            project.notes = t.notes.clone();
+            project.start = if t.start == Start::Someday { Start::Someday } else { Start::Anytime };
+            project.start_date = t.start_date;
+            project.deadline = t.deadline;
+            s.save_project(&project)?;
+            for (i, item) in items.iter().enumerate() {
+                let task = Task {
+                    uid: new_uid(),
+                    title: item.title.clone(),
+                    notes: String::new(),
+                    start: Start::Anytime,
+                    start_date: None,
+                    evening: false,
+                    deadline: None,
+                    project: Some(project.uid.clone()),
+                    heading: None,
+                    area: None,
+                    status: if item.done { Status::Completed } else { Status::Open },
+                    completed_at: item.done.then_some(project.created_at),
+                    trashed_at: None,
+                    sort_order: i as f64 + 1.0,
+                    today_order: 0.0,
+                    created_at: project.created_at,
+                    reminder: None,
+                    repeat: None,
+                    repeated_from: None,
+                };
+                s.save(&task)?;
+                s.set_tags_inner(&task.uid, &tags)?;
+            }
+            s.conn.execute("DELETE FROM tasks WHERE uid = ?1", [uid])?;
+            Ok(Some(project.uid))
+        })
+    }
+
     pub fn add_project(&self, area: Option<&str>, title: &str) -> Result<String> {
         let max: Option<f64> = self.conn.query_row("SELECT MAX(sort_order) FROM projects", [], |r| r.get(0))?;
         let uid = new_uid();
@@ -1030,6 +1117,57 @@ mod tests {
         s.delete_tag("errand").unwrap();
         assert_eq!(s.task_tags(&a).unwrap(), vec!["Home".to_string()]);
         assert_eq!(s.tags().unwrap().len(), 1);
+    }
+
+    #[test]
+    fn a_to_do_becomes_a_project_with_its_checklist_as_to_dos() {
+        let mut s = Store::in_memory().unwrap();
+        let today = day("2025-01-02");
+        let home = s.add_area("Home").unwrap();
+        let new = NewTask {
+            title: "Paint the hall".into(),
+            notes: "Light blue".into(),
+            deadline: Some(day("2025-02-01")),
+            destination: Some(Destination::Area(home.clone())),
+            tags: vec!["Errand".into()],
+            checklist: vec!["Buy paint".into(), "Tape the edges".into()],
+            ..Default::default()
+        };
+        let a = s.add_task(new, today).unwrap();
+        let first = s.checklist(&a).unwrap()[0].uid.clone();
+        s.set_checklist_done(&first, true).unwrap();
+        let p = s.task_to_project(&a).unwrap().unwrap();
+        assert!(s.task(&a).unwrap().is_none());
+        let project = s.project(&p).unwrap().unwrap();
+        assert_eq!((project.title.as_str(), project.notes.as_str()), ("Paint the hall", "Light blue"));
+        assert_eq!(project.area, Some(home));
+        assert_eq!(project.deadline, Some(day("2025-02-01")));
+        let uids: Vec<String> = {
+            let mut stmt = s.conn.prepare("SELECT uid FROM tasks WHERE project = ?1 ORDER BY sort_order").unwrap();
+            stmt.query_map([&p], |r| r.get(0)).unwrap().collect::<Result<_>>().unwrap()
+        };
+        let tasks: Vec<Task> = uids.iter().map(|u| s.task(u).unwrap().unwrap()).collect();
+        assert_eq!(tasks.iter().map(|t| t.title.as_str()).collect::<Vec<_>>(), ["Buy paint", "Tape the edges"]);
+        assert_eq!(tasks[0].status, Status::Completed);
+        assert!(tasks[1].is_open());
+        assert_eq!(s.task_tags(&tasks[1].uid).unwrap(), vec!["Errand".to_string()]);
+    }
+
+    #[test]
+    fn a_to_do_in_a_project_becomes_a_project_in_the_same_area() {
+        let mut s = Store::in_memory().unwrap();
+        let today = day("2025-01-02");
+        let work = s.add_area("Work").unwrap();
+        let site = s.add_project(Some(&work), "Website").unwrap();
+        let a = s
+            .add_task(NewTask { title: "Blog".into(), destination: Some(Destination::Project(site)), ..Default::default() }, today)
+            .unwrap();
+        let p = s.task_to_project(&a).unwrap().unwrap();
+        assert_eq!(s.project(&p).unwrap().unwrap().area, Some(work));
+        let done = s.add_task(NewTask { title: "Done".into(), ..Default::default() }, today).unwrap();
+        s.set_status(&[done.clone()], Status::Completed, today).unwrap();
+        assert_eq!(s.task_to_project(&done).unwrap(), None);
+        assert!(s.task(&done).unwrap().is_some());
     }
 
     #[test]

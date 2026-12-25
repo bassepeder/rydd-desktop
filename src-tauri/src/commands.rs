@@ -260,6 +260,11 @@ pub fn delete_heading(app: AppHandle, db: State<Db>, uid: String) -> Res<()> {
 }
 
 #[tauri::command]
+pub fn task_to_project(app: AppHandle, db: State<Db>, uid: String) -> Res<Option<String>> {
+    write(&app, &db, |s| s.task_to_project(&uid))
+}
+
+#[tauri::command]
 pub fn add_project(app: AppHandle, db: State<Db>, area: Option<String>, title: String) -> Res<String> {
     write(&app, &db, |s| s.add_project(area.as_deref(), &title))
 }

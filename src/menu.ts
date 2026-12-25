@@ -79,6 +79,11 @@ async function moveMenu(uids: string[]) {
   return Submenu.new({ text: t("moveTo"), items: entries });
 }
 
+async function toProject(made: Promise<string | null>) {
+  const uid = await made;
+  if (uid) setView({ kind: "project", uid });
+}
+
 export async function rowMenu(row: Item) {
   if (!selection().includes(row.uid)) setSelection([row.uid]);
   if (editing() && editing() !== row.uid) setEditing(null);
@@ -105,6 +110,7 @@ export async function rowMenu(row: Item) {
       await sep(),
       await moveMenu(uids),
       await item(t("duplicate"), duplicateSelected),
+      await item(t("convertToProject"), () => toProject(api.taskToProject(row.uid)), rows.length === 1 && !done),
       await sep(),
       await item(t("delete"), trashSelected),
     ],

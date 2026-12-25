@@ -188,6 +188,7 @@ export const api = {
   renameHeading: (uid: string, title: string) => invoke("rename_heading", { uid, title }),
   deleteHeading: (uid: string) => invoke("delete_heading", { uid }),
   addProject: (area: string | null, title: string) => invoke<string>("add_project", { area, title }),
+  taskToProject: (uid: string) => invoke<string | null>("task_to_project", { uid }),
   projectTitle: (uid: string, title: string) => invoke("project_title", { uid, title }),
   projectNotes: (uid: string, notes: string) => invoke("project_notes", { uid, notes }),
   scheduleProject: (uid: string, when: When | null) => invoke("schedule_project", { uid, when }),

@@ -143,6 +143,7 @@ pub fn run() {
             rename_heading,
             delete_heading,
             add_project,
+            task_to_project,
             project_title,
             project_notes,
             schedule_project,

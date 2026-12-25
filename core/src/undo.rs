@@ -207,6 +207,21 @@ mod tests {
     }
 
     #[test]
+    fn undo_turns_a_project_back_into_the_to_do() {
+        let mut s = Store::in_memory().unwrap();
+        let task = NewTask { title: "Paint".into(), tags: vec!["Errand".into()], checklist: vec!["Tape".into()], ..Default::default() };
+        let a = s.record(|s| s.add_task(task, today())).unwrap();
+        let p = s.record(|s| s.task_to_project(&a)).unwrap().unwrap();
+        assert!(s.undo().unwrap());
+        assert!(s.project(&p).unwrap().is_none());
+        let detail = s.detail(&a).unwrap().unwrap();
+        assert_eq!(detail.checklist.len(), 1);
+        assert_eq!(detail.tags, vec!["Errand".to_string()]);
+        let tasks: i64 = s.conn.query_row("SELECT COUNT(*) FROM tasks", [], |r| r.get(0)).unwrap();
+        assert_eq!(tasks, 1);
+    }
+
+    #[test]
     fn undo_leaves_a_later_title_change_alone() {
         let mut s = Store::in_memory().unwrap();
         let a = add(&mut s, "Buy milk");
