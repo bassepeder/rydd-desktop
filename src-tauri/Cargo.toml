@@ -36,6 +36,8 @@ tauri-plugin-window-state = "2.5.0"
 tauri-plugin-dialog = "2.8.4"
 tauri-plugin-opener = "2.7.3"
 reqwest = { version = "0.13.5", features = ["blocking", "json"] }
+aws-lc-rs = { version = "1.20.0", default-features = false, features = ["aws-lc-sys"] }
+base64 = "0.23.1"
 keyring = { version = "3.6.3", features = ["apple-native", "windows-native", "sync-secret-service", "crypto-rust"] }
 
 [target.'cfg(target_os = "macos")'.dependencies]

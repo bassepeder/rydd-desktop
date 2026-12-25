@@ -9,7 +9,7 @@ import { followUndo } from "./undo";
 import "./styles/base.scss";
 import "./styles/settings.scss";
 
-type Status = { folder: string | null; last: number | null; error: string | null };
+type Status = { folder: string | null; last: number | null; error: string | null; code: string | null };
 
 if (navigator.userAgent.includes("Mac")) document.documentElement.classList.add("mac");
 if ((window as any).__RYDD_GLASS__) document.documentElement.classList.add("glass");
@@ -27,7 +27,11 @@ function ago(ms: number) {
 }
 
 function Settings() {
-  const [status, setStatus] = createSignal<Status>({ folder: null, last: null, error: null });
+  const [status, setStatus] = createSignal<Status>({ folder: null, last: null, error: null, code: null });
+  const [locked, setLocked] = createSignal<string | null>(null);
+  const [code, setCode] = createSignal("");
+  const [wrong, setWrong] = createSignal(false);
+  const [shown, setShown] = createSignal(false);
   const [busy, setBusy] = createSignal(false);
   let pane!: HTMLDivElement;
   const fit = async () => {
@@ -57,17 +61,42 @@ function Settings() {
     };
   });
 
+  const question = { title: t("joinTitle"), prompt: t("joinPrompt"), add: t("joinAdd"), replace: t("joinReplace"), cancel: t("cancelTask") };
   const choose = async () => {
+    const before = status().code;
     setBusy(true);
-    await invoke("choose_sync_folder", { title: t("joinTitle"), prompt: t("joinPrompt"), add: t("joinAdd"), replace: t("joinReplace"), cancel: t("cancelTask") }).catch(() => {});
+    setWrong(false);
+    setLocked(await invoke<string | null>("choose_sync_folder", { question }).catch(() => null));
+    setBusy(false);
+    await refresh();
+    // a new code, so the other devices need it next
+    if (!before && status().code) show();
+  };
+  const enter = async (e: Event) => {
+    e.preventDefault();
+    setBusy(true);
+    const opened = await invoke<boolean>("enter_sync_code", { folder: waiting(), code: code(), question }).catch(() => false);
+    setWrong(!opened);
+    if (opened) {
+      setLocked(null);
+      setCode("");
+    }
     setBusy(false);
     refresh();
   };
+  const show = () => {
+    setShown(true);
+    flush();
+    fit();
+  };
 
   const folderName = () => status().folder?.split(/[\\/]/).filter(Boolean).pop() ?? "";
+  const otherCode = () => (status().error?.startsWith("code:") ? status().error!.slice(5) : "");
+  const waiting = () => locked() ?? (otherCode() ? status().folder : null);
   const problem = () => {
     const error = status().error;
     if (!error) return "";
+    if (otherCode()) return status().code ? t("syncCodeError", otherCode()) : t("notSynced");
     return error.startsWith("file:") ? t("syncFileError", error.slice(5)) : t("syncFolderError");
   };
 
@@ -99,10 +128,40 @@ function Settings() {
             {t("chooseFolder")}
           </button>
           <span class="spacer" />
-          <button class="push" onClick={() => invoke("stop_sync").then(refresh)}>
+          <button class="push" onClick={() => (setShown(false), invoke("stop_sync").then(refresh))}>
             {t("stopSync")}
           </button>
         </div>
+        <Show when={status().code}>
+          <p class="hint below">{t("syncEncrypted")}</p>
+          <div class="code">
+            <Show
+              when={shown()}
+              fallback={
+                <button class="push" onClick={show}>
+                  {t("showCode")}
+                </button>
+              }
+            >
+              <code>{status().code}</code>
+              <button class="push" onClick={() => navigator.clipboard.writeText(status().code!)}>
+                {t("copyCode")}
+              </button>
+            </Show>
+          </div>
+        </Show>
+      </Show>
+      <Show when={waiting()}>
+        <form class="enter-code" onSubmit={enter}>
+          <p>{t("enterCode")}</p>
+          <div class="code">
+            <input class="field" spellcheck={false} autocomplete="off" placeholder="XXXX-XXXX-XXXX-XXXX-XXXX-XXXX-XX" value={code()} onInput={(e) => setCode(e.currentTarget.value)} />
+            <button class="push" disabled={busy() || !code().trim()}>
+              {t("connect")}
+            </button>
+          </div>
+          <p class={wrong() ? "error" : "hint"}>{t(wrong() ? "wrongCode" : "lostCode")}</p>
+        </form>
       </Show>
       <Issues resized={fit} />
     </div>

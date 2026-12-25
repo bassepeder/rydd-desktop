@@ -4,6 +4,7 @@ mod glass;
 mod issues;
 mod menu;
 mod quick;
+mod seal;
 mod settings;
 mod sync;
 #[cfg(target_os = "macos")]
@@ -175,6 +176,7 @@ pub fn run() {
             sync::sync_now,
             sync::stop_sync,
             sync::choose_sync_folder,
+            sync::enter_sync_code,
             setting,
             set_setting,
         ])

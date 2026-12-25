@@ -21,7 +21,7 @@ It's made with Tauri. The data and the logic live in Rust and the window is a we
 - Dates and deadlines, and typing dates like `fri 8pm` or `in 3 days`
 - Quick Entry from anywhere with Ctrl+Space
 - Keyboard shortcuts close to the ones in Things, and drag to reorder
-- Sync between your computers through a shared folder, if you want it
+- Encrypted sync between your computers through a shared folder, if you want it
 - Areas and projects you can keep on one computer, out of the sync
 - Issues and pull requests from GitHub and GitLab as to-dos, showing whether they're open, closed or merged
 - A `rydd` command for the terminal
@@ -36,7 +36,7 @@ The builds for macOS, Windows and Linux are on the [releases page](../../release
 
 ## Syncing
 
-Sync is off until you turn it on in Settings. Pick a folder that something like Syncthing or the Nextcloud client keeps the same on your devices. Each computer writes its own file there and reads the others'.
+Sync is off until you turn it on in Settings. Pick a folder that something like Syncthing or the Nextcloud client keeps the same on your devices. Each computer writes its own file there and reads the others'. The files are encrypted, so whoever runs the server or the folder can't read your to-dos. The first computer makes a code, and the others ask for it once. You can see it again in Settings.
 
 ## In the terminal
 

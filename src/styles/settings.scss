@@ -20,6 +20,32 @@ body.settings {
   .hint {
     color: var(--text-2);
   }
+
+  .error {
+    color: var(--red);
+  }
+
+  .below {
+    margin-top: 12px;
+  }
+}
+
+.code {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 6px 0;
+
+  code {
+    flex: 1;
+    font-size: 12px;
+    -webkit-user-select: text;
+    user-select: text;
+  }
+}
+
+.enter-code {
+  margin-top: 14px;
 }
 
 .buttons {
@@ -79,7 +105,6 @@ html.glass .push {
   }
 
   .error {
-    color: var(--red);
     margin-top: 6px;
   }
 }
