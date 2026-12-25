@@ -18,7 +18,7 @@ It's made with Tauri. The data and the logic live in Rust and the window is a we
 - Inbox, Today with This Evening, Upcoming, Anytime, Someday and the Logbook
 - Projects with headings, and areas
 - To-dos that open in place, with notes, checklists and tags
-- Dates and deadlines, and typing dates like `fri 8pm` or `in 3 days`
+- Dates, deadlines and reminders, and typing dates like `fri 8pm` or `in 3 days`
 - Quick Entry from anywhere with Ctrl+Space
 - Keyboard shortcuts close to the ones in Things, and drag to reorder
 - Encrypted sync between your computers through a shared folder, if you want it

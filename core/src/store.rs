@@ -285,6 +285,22 @@ impl Store {
         Ok(found)
     }
 
+    pub fn reminders_on(&self, day: NaiveDate) -> Result<Vec<Task>> {
+        self.tasks_where(
+            "status = 'OPEN' AND trashed_at IS NULL AND start != 'SOMEDAY' AND start_date = ?1 AND reminder IS NOT NULL",
+            [day.to_string()],
+        )
+    }
+
+    pub fn any_reminders_from(&self, day: NaiveDate) -> Result<bool> {
+        self.conn.query_row(
+            "SELECT EXISTS (SELECT 1 FROM tasks WHERE status = 'OPEN' AND trashed_at IS NULL AND start != 'SOMEDAY'
+             AND start_date >= ?1 AND reminder IS NOT NULL)",
+            [day.to_string()],
+            |r| r.get(0),
+        )
+    }
+
     pub fn uids(&self) -> Result<Vec<String>> {
         let mut stmt = self.conn.prepare("SELECT uid FROM tasks WHERE trashed_at IS NULL")?;
         stmt.query_map([], |r| r.get(0))?.collect()
@@ -1208,6 +1224,26 @@ mod tests {
         }
         assert_eq!(s.task(&c).unwrap().unwrap().heading, Some(design.clone()));
         assert_eq!(s.headings().unwrap().iter().map(|h| h.uid.as_str()).collect::<Vec<_>>(), [design.as_str()]);
+    }
+
+    #[test]
+    fn reminders_are_for_open_to_dos_on_that_day() {
+        let mut s = Store::in_memory().unwrap();
+        let today = day("2025-01-02");
+        let on = |date: &str| Some(When::On { date: day(date) });
+        let mut add = |title: &str, when: Option<When>| {
+            let new = NewTask { title: title.into(), when, reminder: Some("09:30".into()), ..Default::default() };
+            s.add_task(new, today).unwrap()
+        };
+        let a = add("Today", Some(When::Today));
+        add("Tomorrow", on("2025-01-03"));
+        let done = add("Done", Some(When::Today));
+        add("No date", None);
+        s.set_status(&[done], Status::Completed, today).unwrap();
+        let due: Vec<String> = s.reminders_on(today).unwrap().into_iter().map(|t| t.uid).collect();
+        assert_eq!(due, vec![a]);
+        assert!(s.any_reminders_from(day("2025-01-03")).unwrap());
+        assert!(!s.any_reminders_from(day("2025-01-04")).unwrap());
     }
 
     #[test]

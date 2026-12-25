@@ -4,6 +4,7 @@ mod glass;
 mod issues;
 mod menu;
 mod quick;
+mod reminders;
 mod seal;
 mod settings;
 mod sync;
@@ -72,6 +73,7 @@ pub fn run() {
         })
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_notification::init())
         .plugin(
             tauri_plugin_global_shortcut::Builder::new()
                 .with_shortcut("ctrl+space")
@@ -104,6 +106,7 @@ pub fn run() {
             watch(app.handle());
             sync::start(app.handle());
             issues::start(app.handle());
+            reminders::start(app.handle());
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
