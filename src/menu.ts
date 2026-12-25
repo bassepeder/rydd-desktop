@@ -174,7 +174,12 @@ export async function areaMenu(uid: string) {
 }
 
 export async function headingMenu(uid: string) {
-  const menu = await Menu.new({ items: [await item(t("deleteHeading"), () => api.deleteHeading(uid))] });
+  const menu = await Menu.new({
+    items: [
+      await item(t("convertToProject"), () => toProject(api.headingToProject(uid))),
+      await item(t("deleteHeading"), () => api.deleteHeading(uid)),
+    ],
+  });
   menu.popup();
 }
 

@@ -222,6 +222,20 @@ mod tests {
     }
 
     #[test]
+    fn undo_puts_the_heading_back_over_its_to_dos() {
+        let mut s = Store::in_memory().unwrap();
+        let site = s.record(|s| s.add_project(None, "Website")).unwrap();
+        let content = s.record(|s| s.add_heading(&site, "Content", None)).unwrap();
+        let task = NewTask { title: "Blog".into(), destination: Some(Destination::Heading(content.clone())), ..Default::default() };
+        let a = s.record(|s| s.add_task(task, today())).unwrap();
+        let p = s.record(|s| s.heading_to_project(&content)).unwrap().unwrap();
+        assert!(s.undo().unwrap());
+        assert!(s.project(&p).unwrap().is_none());
+        let t = s.task(&a).unwrap().unwrap();
+        assert_eq!((t.project, t.heading), (Some(site), Some(content)));
+    }
+
+    #[test]
     fn undo_leaves_a_later_title_change_alone() {
         let mut s = Store::in_memory().unwrap();
         let a = add(&mut s, "Buy milk");

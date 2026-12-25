@@ -868,6 +868,20 @@ impl Store {
         })
     }
 
+    pub fn heading_to_project(&mut self, uid: &str) -> Result<Option<String>> {
+        let Some(h) = self.headings()?.into_iter().find(|h| h.uid == uid) else { return Ok(None) };
+        let Some(parent) = self.project(&h.project)? else { return Ok(None) };
+        self.transaction(|s| {
+            let mut project = s.new_project(&h.title, parent.area.clone(), parent.local)?;
+            project.start = parent.start;
+            project.start_date = parent.start_date;
+            s.save_project(&project)?;
+            s.conn.execute("UPDATE tasks SET project = ?2, heading = NULL WHERE heading = ?1", params![uid, project.uid])?;
+            s.conn.execute("DELETE FROM headings WHERE uid = ?1", [uid])?;
+            Ok(Some(project.uid))
+        })
+    }
+
     pub fn add_project(&self, area: Option<&str>, title: &str) -> Result<String> {
         let max: Option<f64> = self.conn.query_row("SELECT MAX(sort_order) FROM projects", [], |r| r.get(0))?;
         let uid = new_uid();
@@ -1168,6 +1182,32 @@ mod tests {
         s.set_status(&[done.clone()], Status::Completed, today).unwrap();
         assert_eq!(s.task_to_project(&done).unwrap(), None);
         assert!(s.task(&done).unwrap().is_some());
+    }
+
+    #[test]
+    fn a_heading_becomes_a_project_with_the_to_dos_under_it() {
+        let mut s = Store::in_memory().unwrap();
+        let today = day("2025-01-02");
+        let work = s.add_area("Work").unwrap();
+        let site = s.add_project(Some(&work), "Website").unwrap();
+        let content = s.add_heading(&site, "Content", None).unwrap();
+        let design = s.add_heading(&site, "Design", None).unwrap();
+        let mut under = |title: &str, heading: &str| {
+            let d = Destination::Heading(heading.to_string());
+            s.add_task(NewTask { title: title.into(), destination: Some(d), ..Default::default() }, today).unwrap()
+        };
+        let a = under("About page", &content);
+        let b = under("Blog", &content);
+        let c = under("Fonts", &design);
+        let p = s.heading_to_project(&content).unwrap().unwrap();
+        let project = s.project(&p).unwrap().unwrap();
+        assert_eq!((project.title.as_str(), project.area.as_deref()), ("Content", Some(work.as_str())));
+        for uid in [&a, &b] {
+            let t = s.task(uid).unwrap().unwrap();
+            assert_eq!((t.project.as_deref(), t.heading.as_deref()), (Some(p.as_str()), None));
+        }
+        assert_eq!(s.task(&c).unwrap().unwrap().heading, Some(design.clone()));
+        assert_eq!(s.headings().unwrap().iter().map(|h| h.uid.as_str()).collect::<Vec<_>>(), [design.as_str()]);
     }
 
     #[test]

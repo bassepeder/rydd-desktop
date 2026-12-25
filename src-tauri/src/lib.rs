@@ -144,6 +144,7 @@ pub fn run() {
             delete_heading,
             add_project,
             task_to_project,
+            heading_to_project,
             project_title,
             project_notes,
             schedule_project,
