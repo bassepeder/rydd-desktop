@@ -107,6 +107,11 @@ pub fn open_link(app: AppHandle, url: String) -> Res<()> {
 }
 
 #[tauri::command]
+pub fn print_list(window: tauri::WebviewWindow) -> Res<()> {
+    window.print().map_err(|e| e.to_string())
+}
+
+#[tauri::command]
 pub fn open_settings(app: AppHandle) -> Res<()> {
     crate::settings::open(&app).map_err(|e| e.to_string())
 }

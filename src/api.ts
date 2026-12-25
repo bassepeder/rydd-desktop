@@ -161,6 +161,7 @@ export const api = {
   search: (query: string) => invoke<Task[]>("search", { query }),
   openSettings: () => invoke("open_settings"),
   openLink: (url: string) => invoke("open_link", { url }),
+  printList: () => invoke("print_list"),
   addTask: (task: NewTask) => invoke<string>("add_task", { task }),
   setTitle: (uid: string, title: string) => invoke("set_title", { uid, title }),
   setNotes: (uid: string, notes: string) => invoke("set_notes", { uid, notes }),

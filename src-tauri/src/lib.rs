@@ -115,6 +115,7 @@ pub fn run() {
             search,
             open_settings,
             open_link,
+            print_list,
             add_task,
             set_title,
             set_notes,

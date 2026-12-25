@@ -56,6 +56,8 @@ pub fn build(app: &AppHandle, norwegian: bool) -> tauri::Result<Menu<Wry>> {
             &sep()?,
             &item("add-issue", tr("Add from GitHub or GitLab…", "Legg til fra GitHub eller GitLab …"), None)?,
             &sep()?,
+            &item("print", tr("Print…", "Skriv ut …"), Some("CmdOrCtrl+P"))?,
+            &sep()?,
             &PredefinedMenuItem::close_window(app, Some(tr("Close Window", "Lukk vindu")))?,
         ],
     )?;

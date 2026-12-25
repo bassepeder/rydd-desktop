@@ -445,3 +445,49 @@
     box-shadow: 0 0 0 2px rgba(var(--accent-rgb), 0.3);
   }
 }
+
+@media print {
+  :root {
+    color-scheme: light;
+    --text: #000;
+    --text-2: #555;
+    --text-3: #999;
+    --separator: #ccc;
+    --content: #fff;
+    --card: #fff;
+    --card-shadow: none;
+    --hover: transparent;
+    --selected: transparent;
+    --selected-inactive: transparent;
+  }
+
+  html,
+  body,
+  .app,
+  main,
+  .list-pane {
+    display: block;
+    height: auto;
+    background: #fff;
+    box-shadow: none;
+  }
+
+  .list-scroll {
+    overflow: visible;
+    padding: 0;
+  }
+
+  .drag,
+  .resizer,
+  .sidebar,
+  .toolbar,
+  .popover,
+  .more,
+  .tag-filter,
+  .show-more,
+  .card-actions,
+  .list-notes:placeholder-shown,
+  .card-notes:placeholder-shown {
+    display: none !important;
+  }
+}

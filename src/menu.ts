@@ -56,6 +56,7 @@ const actions: Record<string, () => unknown> = {
   find: () => setFinder({ mode: "find", text: "" }),
   "toggle-sidebar": toggleSidebar,
   "add-issue": () => setFinder({ mode: "issues", destination: here() }),
+  print: api.printList,
 };
 
 listen<string>("menu", (e) => {
