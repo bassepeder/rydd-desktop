@@ -1,6 +1,7 @@
 import { t } from "./i18n";
 import { createSignal, flush } from "solid-js";
 import { listen } from "@tauri-apps/api/event";
+import { getCurrentWindow } from "@tauri-apps/api/window";
 import { api, Item, Section, SidebarData, TaskRow, View } from "./api";
 
 export const [view, setViewSignal] = createSignal<View>({ kind: "today" });
@@ -46,6 +47,8 @@ export async function reload() {
   const [side, list] = await Promise.all([api.sidebar(), api.list(v, kept, showLater(), showLogged())]);
   if (ticket !== loading) return;
   setSidebar(side);
+  // Windows has no badge for it
+  getCurrentWindow().setBadgeCount(side.due || undefined).catch(() => {});
   setSections(list);
   const present = new Set(list.flatMap((s) => s.items).map((i) => i.uid));
   setSelection((s) => s.filter((uid) => present.has(uid)));
@@ -73,3 +76,14 @@ export function taskRows(): TaskRow[] {
 }
 
 listen("changed", () => reload());
+
+// so Today and the Dock count move on at midnight, also with the window closed
+function atMidnight() {
+  const now = new Date();
+  const next = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+  setTimeout(() => {
+    reload();
+    atMidnight();
+  }, next.getTime() - now.getTime() + 1000);
+}
+atMidnight();
