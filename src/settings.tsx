@@ -33,6 +33,7 @@ function Settings() {
   const [wrong, setWrong] = createSignal(false);
   const [shown, setShown] = createSignal(false);
   const [busy, setBusy] = createSignal(false);
+  const [atLogin, setAtLogin] = createSignal(false);
   let pane!: HTMLDivElement;
   const fit = async () => {
     const win = getCurrentWindow();
@@ -52,6 +53,7 @@ function Settings() {
     });
 
   onSettled(() => {
+    invoke<boolean>("at_login").then(setAtLogin);
     refresh().then(() => getCurrentWindow().show());
     const off = listen("sync-status", refresh);
     const timer = setInterval(refresh, 30000);
@@ -164,6 +166,20 @@ function Settings() {
         </form>
       </Show>
       <Issues resized={fit} />
+      <section class="general">
+        <label class="check">
+          <input
+            type="checkbox"
+            checked={atLogin()}
+            onChange={(e) => {
+              const on = e.currentTarget.checked;
+              invoke("set_at_login", { on }).then(() => setAtLogin(on), () => invoke<boolean>("at_login").then(setAtLogin));
+            }}
+          />
+          {t("openAtLogin")}
+        </label>
+        <p class="hint">{t("remindersNeedRydd")}</p>
+      </section>
     </div>
   );
 }

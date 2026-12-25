@@ -32,7 +32,7 @@ export default function App() {
     window.addEventListener("keydown", onKeyDown);
     await reload().catch(() => {});
     // not in rAF, which doesn't run while the window is hidden
-    getCurrentWindow().show();
+    if (!(window as any).__RYDD_HIDDEN__) getCurrentWindow().show();
   };
 
   onSettled(() => {

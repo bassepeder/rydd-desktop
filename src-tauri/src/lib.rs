@@ -52,9 +52,11 @@ pub fn run() {
         .plugin(
             PluginBuilder::<tauri::Wry>::new("locale")
                 .js_init_script(format!(
-                    "window.__RYDD_LOCALE__ = {}; window.__RYDD_GLASS__ = {};",
+                    "window.__RYDD_LOCALE__ = {}; window.__RYDD_GLASS__ = {}; window.__RYDD_HIDDEN__ = {};",
                     serde_json::to_string(&locale).unwrap(),
-                    glass::supported()
+                    glass::supported(),
+                    // opened at login on a Mac, it waits in the Dock for reminders
+                    cfg!(target_os = "macos") && std::env::args().any(|a| a == "--hidden")
                 ))
                 .build(),
         )
@@ -74,6 +76,7 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_notification::init())
+        .plugin(tauri_plugin_autostart::init(tauri_plugin_autostart::MacosLauncher::LaunchAgent, Some(vec!["--hidden"])))
         .plugin(
             tauri_plugin_global_shortcut::Builder::new()
                 .with_shortcut("ctrl+space")
@@ -182,6 +185,8 @@ pub fn run() {
             sync::enter_sync_code,
             setting,
             set_setting,
+            settings::at_login,
+            settings::set_at_login,
         ])
         // like other Mac apps, closing the main window only hides it, and the Dock icon brings it back
         .on_window_event(|window, event| {
