@@ -2,7 +2,8 @@ import { t } from "./i18n";
 import { createSignal, flush } from "solid-js";
 import { listen } from "@tauri-apps/api/event";
 import { getCurrentWindow } from "@tauri-apps/api/window";
-import { api, Item, Section, SidebarData, TaskRow, View } from "./api";
+import { api, CalendarEvent, Item, Section, SidebarData, TaskRow, View } from "./api";
+import { todayString } from "./format";
 
 export const [view, setViewSignal] = createSignal<View>({ kind: "today" });
 export const [sidebar, setSidebar] = createSignal<SidebarData | null>(null);
@@ -13,6 +14,7 @@ export const [showLater, setShowLater] = createSignal(false);
 export const [showLogged, setShowLogged] = createSignal(false);
 export const [windowFocused, setWindowFocused] = createSignal(document.hasFocus());
 export const [tagFilter, setTagFilter] = createSignal<string | null>(null);
+export const [events, setEvents] = createSignal<Map<string, CalendarEvent[]>>(new Map());
 
 // "own" when the list itself is set to stay here, "area" when it's in an area that is
 export function localness(kind: "project" | "area", uid: string): "own" | "area" | null {
@@ -41,11 +43,26 @@ export function sameView(a: View, b: View) {
 
 let loading = 0;
 
+// today and the week Upcoming shows day by day
+function eventsFor(v: View) {
+  if (v.kind !== "today" && v.kind !== "upcoming") return Promise.resolve([]);
+  return api.calendarEvents(todayString(), 8).catch(() => []);
+}
+
+const byDate = (days: { date: string; events: CalendarEvent[] }[]) => new Map(days.map((d) => [d.date, d.events]));
+
+export async function reloadEvents() {
+  const v = view();
+  const days = await eventsFor(v);
+  if (sameView(v, view())) setEvents(byDate(days));
+}
+
 export async function reload() {
   const ticket = ++loading;
   const v = view();
-  const [side, list] = await Promise.all([api.sidebar(), api.list(v, kept, showLater(), showLogged())]);
+  const [side, list, days] = await Promise.all([api.sidebar(), api.list(v, kept, showLater(), showLogged()), eventsFor(v)]);
   if (ticket !== loading) return;
+  setEvents(byDate(days));
   setSidebar(side);
   // Windows has no badge for it
   getCurrentWindow().setBadgeCount(side.due || undefined).catch(() => {});
@@ -76,6 +93,7 @@ export function taskRows(): TaskRow[] {
 }
 
 listen("changed", () => reload());
+listen("calendar", () => reload());
 
 // so Today and the Dock count move on at midnight, also with the window closed
 function atMidnight() {

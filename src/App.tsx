@@ -9,7 +9,7 @@ import Finder, { finder } from "./Finder";
 import { openFrame, resizeSidebar, sidebarHidden } from "./frame";
 import { onKeyDown } from "./keyboard";
 import "./menu";
-import { reload, setWindowFocused, windowFocused } from "./state";
+import { reload, reloadEvents, setWindowFocused, windowFocused } from "./state";
 import "./styles/base.scss";
 import "./styles/sidebar.scss";
 import "./styles/list.scss";
@@ -28,6 +28,7 @@ export default function App() {
     window.addEventListener("focus", () => {
       setWindowFocused(true);
       followAccent();
+      reloadEvents();
     });
     window.addEventListener("blur", () => setWindowFocused(false));
     window.addEventListener("keydown", onKeyDown);

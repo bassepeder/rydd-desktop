@@ -96,6 +96,7 @@ html.glass .push {
 }
 
 .issues,
+.calendars,
 .general {
   margin-top: 18px;
   padding-top: 14px;
@@ -151,5 +152,37 @@ html.glass .push {
   select {
     font: inherit;
     margin-left: 2px;
+  }
+}
+
+.calendar-list {
+  max-height: 168px;
+  overflow-y: auto;
+  margin-top: 4px;
+
+  .check {
+    margin-top: 6px;
+  }
+
+  .dot {
+    flex: none;
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    background: var(--text-3);
+  }
+
+  .name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .account {
+    flex: none;
+    margin-left: auto;
+    padding-left: 8px;
+    color: var(--text-2);
+    font-size: 12px;
   }
 }

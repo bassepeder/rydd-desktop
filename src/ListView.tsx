@@ -1,6 +1,6 @@
 import { createEffect, createMemo, createSignal, flush, For, Match, onSettled, Show, Switch } from "solid-js";
 import type { JSX } from "@solidjs/web";
-import { api, Destination, Header, NewTask, Project, ProjectRow, Section, TaskRow } from "./api";
+import { api, CalendarEvent, Destination, Header, NewTask, Project, ProjectRow, Section, TaskRow } from "./api";
 import { addDays, capital, formatMonth, formatMonthYear, formatWeekday, parseDay, todayString } from "./format";
 import { t, Key } from "./i18n";
 import {
@@ -24,6 +24,7 @@ import {
 } from "./icons";
 import {
   editing,
+  events,
   items,
   keep,
   localness,
@@ -360,6 +361,24 @@ function TagName(props: { tag: string; done: (to: string | null) => void }) {
   );
 }
 
+function Events(props: { list: CalendarEvent[] }) {
+  return (
+    <div class="events">
+      <For each={props.list}>
+        {(e) => (
+          <div class="event">
+            <span class="event-bar" style={{ background: e.color ? `rgb(${e.color})` : undefined }} />
+            <Show when={e.time}>
+              <span class="event-time">{e.time}</span>
+            </Show>
+            <span class="event-title">{e.title}</span>
+          </div>
+        )}
+      </For>
+    </div>
+  );
+}
+
 export default function ListView() {
   const [project, setProject] = createSignal<Project | null>(null);
   const [areaTitle, setAreaTitle] = createSignal<string | null>(null);
@@ -394,7 +413,11 @@ export default function ListView() {
     return !tag || !item || item.type !== "task" || item.tags.includes(tag);
   };
 
-  const empty = () => sections().every((s) => s.items.length === 0 && (!s.header || s.header.kind === "day"));
+  const eventsIn = (s: Section) => {
+    const date = view().kind === "today" && s.key === "today" ? todayString() : s.header?.kind === "day" ? s.header.date : null;
+    return date ? events().get(date) : undefined;
+  };
+  const empty = () => sections().every((s) => s.items.length === 0 && (!s.header || s.header.kind === "day") && !eventsIn(s));
   const info = () => builtIn[view().kind];
 
   return (
@@ -435,6 +458,7 @@ export default function ListView() {
                   data-key={key}
                 >
                   <Show when={section().header}>{(h) => <SectionHeader header={h()} />}</Show>
+                  <Show when={eventsIn(section())}>{(list) => <Events list={list()} />}</Show>
                   <For each={section().items.map((i) => i.uid)}>
                     {(uid) => (
                       <Show when={shown(uid) && itemByUid().get(uid)}>

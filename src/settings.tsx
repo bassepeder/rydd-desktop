@@ -1,9 +1,9 @@
-import { createSignal, flush, For, onSettled, Show } from "solid-js";
+import { createSignal, flush, For, Match, onSettled, Show, Switch } from "solid-js";
 import { render } from "@solidjs/web";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { getCurrentWindow, LogicalSize } from "@tauri-apps/api/window";
-import type { Forge, IssueSettings } from "./api";
+import type { CalendarSettings, Forge, IssueSettings } from "./api";
 import { locale, t } from "./i18n";
 import { followUndo } from "./undo";
 import "./styles/base.scss";
@@ -166,6 +166,9 @@ function Settings() {
         </form>
       </Show>
       <Issues resized={fit} />
+      <Show when={document.documentElement.classList.contains("mac")}>
+        <Calendars resized={fit} />
+      </Show>
       <section class="general">
         <label class="check">
           <input
@@ -181,6 +184,55 @@ function Settings() {
         <p class="hint">{t("remindersNeedRydd")}</p>
       </section>
     </div>
+  );
+}
+
+function Calendars(props: { resized: () => unknown }) {
+  const [s, setS] = createSignal<CalendarSettings | null>(null);
+  const load = () =>
+    invoke<CalendarSettings>("calendar_settings").then((v) => {
+      setS(v);
+      flush();
+      props.resized();
+    });
+
+  onSettled(() => {
+    load();
+    const off = listen("calendar", load);
+    return () => {
+      off.then((f) => f());
+    };
+  });
+
+  return (
+    <section class="calendars">
+      <h2>{t("calendarTitle")}</h2>
+      <label class="check">
+        <input type="checkbox" checked={s()?.on ?? false} onChange={(e) => invoke("set_calendar", { on: e.currentTarget.checked })} />
+        {t("showEvents")}
+      </label>
+      <Show when={s()?.on}>
+        <Switch>
+          <Match when={s()!.access === "denied"}>
+            <p class="hint below">{t("calendarDenied")}</p>
+          </Match>
+          <Match when={s()!.access === "granted"}>
+            <div class="calendar-list">
+              <For each={s()!.calendars}>
+                {(c) => (
+                  <label class="check">
+                    <input type="checkbox" checked={c.shown} onChange={(e) => invoke("show_calendar", { id: c.id, shown: e.currentTarget.checked })} />
+                    <span class="dot" style={{ background: c.color ? `rgb(${c.color})` : undefined }} />
+                    <span class="name">{c.title}</span>
+                    <span class="account">{c.account}</span>
+                  </label>
+                )}
+              </For>
+            </div>
+          </Match>
+        </Switch>
+      </Show>
+    </section>
   );
 }
 

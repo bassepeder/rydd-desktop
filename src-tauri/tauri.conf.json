@@ -39,7 +39,12 @@
     ],
     "macOS": {
       "minimumSystemVersion": "13.0",
-      "signingIdentity": "-"
+      "signingIdentity": "-",
+      "entitlements": "./Entitlements.plist",
+      "files": {
+        "Resources/en.lproj/InfoPlist.strings": "./macos/en.lproj/InfoPlist.strings",
+        "Resources/nb.lproj/InfoPlist.strings": "./macos/nb.lproj/InfoPlist.strings"
+      }
     }
   }
 }

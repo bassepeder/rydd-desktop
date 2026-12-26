@@ -104,7 +104,7 @@
   min-width: 26px;
 }
 
-.section.day:not(:has(.row)) .day-title {
+.section.day:not(:has(.row, .event)) .day-title {
   color: var(--text-3);
 }
 
@@ -278,6 +278,40 @@
 .section-title.link,
 .sidebar-item {
   cursor: default;
+}
+
+.events {
+  padding: 2px 0 4px;
+}
+
+.event {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 24px;
+  font-size: 13px;
+  color: var(--text-2);
+
+  .event-bar {
+    flex: none;
+    width: 3px;
+    height: 14px;
+    margin: 0 5.5px;
+    border-radius: 2px;
+    background: var(--text-3);
+  }
+
+  .event-time {
+    flex: none;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .event-title {
+    color: var(--text);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
 }
 
 .empty {

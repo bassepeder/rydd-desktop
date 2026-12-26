@@ -1,4 +1,5 @@
 mod accent;
+mod calendar;
 mod commands;
 mod glass;
 mod issues;
@@ -177,6 +178,10 @@ pub fn run() {
             parse_dates,
             quick::close_quick,
             accent::accent_color,
+            calendar::calendar_settings,
+            calendar::set_calendar,
+            calendar::show_calendar,
+            calendar::calendar_events,
             glass::sidebar_glass,
             menu::sidebar_hidden,
             sync::sync_status,

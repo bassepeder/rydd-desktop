@@ -121,6 +121,11 @@ export type Task = {
   repeat: string | null;
 };
 
+export type CalendarEvent = { title: string; time: string | null; color: string | null };
+export type EventDay = { date: string; events: CalendarEvent[] };
+export type CalendarChoice = { id: string; title: string; account: string; color: string | null; shown: boolean };
+export type CalendarSettings = { on: boolean; access: "granted" | "unknown" | "denied"; calendars: CalendarChoice[] };
+
 export type ChecklistItem = { uid: string; task: string; title: string; done: boolean; sortOrder: number };
 export type TaskDetail = { task: Task; checklist: ChecklistItem[]; tags: string[] };
 
@@ -208,6 +213,7 @@ export const api = {
   addIssue: (issue: Issue, destination: Destination) => invoke<string>("add_issue", { issue, destination }),
   setProjectLocal: (uid: string, local: boolean) => invoke("set_project_local", { uid, local }),
   moveArea: (uid: string, order: number) => invoke("move_area", { uid, order }),
+  calendarEvents: (from: string, days: number) => invoke<EventDay[]>("calendar_events", { from, days }),
   setting: (key: string) => invoke<string | null>("setting", { key }),
   setSetting: (key: string, value: string) => invoke("set_setting", { key, value }),
 };
