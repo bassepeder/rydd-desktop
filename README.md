@@ -19,6 +19,7 @@ It's made with Tauri. The data and the logic live in Rust and the window is a we
 - Projects with headings, and areas
 - To-dos that open in place, with notes, checklists and tags
 - Dates, deadlines and reminders, and typing dates like `fri 8pm` or `in 3 days`
+- Repeating to-dos
 - Quick Entry from anywhere with Ctrl+Space
 - Keyboard shortcuts close to the ones in Things, and drag to reorder
 - Encrypted sync between your computers through a shared folder, if you want it

@@ -2,6 +2,7 @@ use chrono::NaiveDate;
 use rydd_core::dates::{DateParser, Suggestion};
 use rydd_core::lists::{self, Section, Sidebar, View};
 use rydd_core::model::{Area, Destination, Project, Status, Task, When};
+use rydd_core::repeat::RepeatRule;
 use rydd_core::store::{NewTask, TaskDetail};
 use rydd_core::Store;
 use std::sync::Mutex;
@@ -147,6 +148,12 @@ pub fn schedule(app: AppHandle, db: State<Db>, uids: Vec<String>, when: Option<W
 #[tauri::command]
 pub fn set_deadline(app: AppHandle, db: State<Db>, uids: Vec<String>, deadline: Option<NaiveDate>) -> Res<()> {
     write(&app, &db, |s| s.set_deadline(&uids, deadline))
+}
+
+#[tauri::command]
+pub fn set_repeat(app: AppHandle, db: State<Db>, uids: Vec<String>, repeat: Option<String>) -> Res<()> {
+    let rule = repeat.as_deref().map(|r| RepeatRule::decode(r).ok_or("not a repeat rule")).transpose()?;
+    write(&app, &db, |s| s.set_repeat(&uids, rule.as_ref(), today()))
 }
 
 #[tauri::command]

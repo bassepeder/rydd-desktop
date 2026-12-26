@@ -1,6 +1,7 @@
 import { addTaskHere } from "./ListView";
 import { moveSelected, moveSelection, openSelected, trashSelected } from "./actions";
 import { picker } from "./WhenPicker";
+import { repeating } from "./RepeatPicker";
 import { finder, setFinder } from "./Finder";
 import { editing, items, selection, setEditing, setSelection, setView } from "./state";
 
@@ -10,7 +11,7 @@ function typing(e: KeyboardEvent) {
 }
 
 export function onKeyDown(e: KeyboardEvent) {
-  if (picker() || finder() || typing(e)) return;
+  if (picker() || repeating() || finder() || typing(e)) return;
   const plain = !e.metaKey && !e.ctrlKey && !e.altKey;
   switch (e.key) {
     case "ArrowDown":

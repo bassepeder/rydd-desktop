@@ -158,6 +158,19 @@ export const TagIcon = (p: P) =>
   );
 export const ChecklistIcon = (p: P) => line("M3.5 5.5l1.3 1.3 2.2-2.4M9.5 5.6h7M3.5 11.5l1.3 1.3 2.2-2.4M9.5 11.6h7", p.size ?? 14);
 export const NotesIcon = (p: P) => line("M5 3h7l3 3v11H5zM12 3v3h3M7.5 10h5M7.5 13h5", p.size ?? 12, 1.3);
+export const RepeatIcon = (p: P) =>
+  svg(
+    p.size ?? 14,
+    <path
+      d="M16.5 3.5l3 3-3 3M19.5 6.5h-11A4.5 4.5 0 0 0 4 11v.5M7.5 20.5l-3-3 3-3M4.5 17.5h11a4.5 4.5 0 0 0 4.5-4.5v-.5"
+      fill="none"
+      stroke="currentColor"
+      stroke-width="1.7"
+      stroke-linecap="round"
+      stroke-linejoin="round"
+    />,
+    24,
+  );
 export const CalendarIcon = (p: P) => line("M3.5 5.5h13v11h-13zM3.5 8.5h13M7 3.5v3M13 3.5v3", p.size ?? 16);
 export const ArrowIcon = (p: P) => line("M4 10h12M11.5 5.5L16 10l-4.5 4.5", p.size ?? 16);
 export const SearchIcon = (p: P) => line("M8.8 14.6a5.8 5.8 0 1 0 0-11.6 5.8 5.8 0 0 0 0 11.6zM13 13l4 4", p.size ?? 16);

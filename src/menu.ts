@@ -2,10 +2,11 @@ import { flush } from "solid-js";
 import { listen } from "@tauri-apps/api/event";
 import { CheckMenuItem, Menu, MenuItem, PredefinedMenuItem, Submenu } from "@tauri-apps/api/menu";
 import { api, Destination, Item, TaskRow, View } from "./api";
-import { complete, duplicateSelected, moveSelectedTo, newTodo, pickWhen, schedule, selectedTasks, trashSelected } from "./actions";
+import { complete, duplicateSelected, moveSelectedTo, newTodo, pickRepeat, pickWhen, schedule, selectedTasks, trashSelected } from "./actions";
 import { t } from "./i18n";
 import { newArea, newProject } from "./Sidebar";
 import { openPicker } from "./WhenPicker";
+import { openRepeat } from "./RepeatPicker";
 import { setFinder } from "./Finder";
 import { toggleSidebar } from "./frame";
 import { followUndo } from "./undo";
@@ -52,6 +53,7 @@ const actions: Record<string, () => unknown> = {
   someday: () => schedule({ kind: "someday" }),
   when: () => pickWhen("when"),
   deadline: () => pickWhen("deadline"),
+  repeat: pickRepeat,
   move: moveSelectedTo,
   find: () => setFinder({ mode: "find", text: "" }),
   "toggle-sidebar": toggleSidebar,
@@ -104,6 +106,7 @@ export async function rowMenu(row: Item) {
       await item(t("someday"), () => schedule({ kind: "someday" })),
       await item(`${t("when")}…`, () => openPicker("when", uids, anchor)),
       await item(`${t("deadline")}…`, () => openPicker("deadline", uids, anchor)),
+      await item(`${t("repeat")}…`, () => openRepeat(uids, anchor), !done),
       await sep(),
       await item(done ? t("markOpen") : t("complete"), () => complete("COMPLETED")),
       await item(t("cancelTask"), () => complete("CANCELED"), !done),

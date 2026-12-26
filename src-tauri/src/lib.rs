@@ -128,6 +128,7 @@ pub fn run() {
             set_notes,
             schedule,
             set_deadline,
+            set_repeat,
             set_status,
             move_tasks,
             reorder,

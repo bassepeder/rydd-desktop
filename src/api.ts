@@ -32,6 +32,7 @@ export type TaskRow = {
   evening: boolean;
   deadline: string | null;
   hasNotes: boolean;
+  repeats: boolean;
   checklist: [number, number] | null;
   tags: string[];
   parent: string | null;
@@ -167,6 +168,7 @@ export const api = {
   setNotes: (uid: string, notes: string) => invoke("set_notes", { uid, notes }),
   schedule: (uids: string[], when: When | null, reminder: string | null = null) => invoke("schedule", { uids, when, reminder }),
   setDeadline: (uids: string[], deadline: string | null) => invoke("set_deadline", { uids, deadline }),
+  setRepeat: (uids: string[], repeat: string | null) => invoke("set_repeat", { uids, repeat }),
   setStatus: (uids: string[], status: Status) => invoke("set_status", { uids, status }),
   moveTasks: (uids: string[], destination: Destination) => invoke("move_tasks", { uids, destination }),
   reorder: (orders: [string, number][], inToday: boolean, evening?: boolean, heading?: string | null, date?: string) =>

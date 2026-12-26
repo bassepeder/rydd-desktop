@@ -1,14 +1,15 @@
-import { createSignal, onSettled, Show } from "solid-js";
+import { createEffect, createSignal, onSettled, Show } from "solid-js";
 import { api, TaskDetail } from "./api";
 import { deadlineText, shortDay, todayString } from "./format";
 import { t } from "./i18n";
-import { ChecklistIcon, FlagIcon, MoonIcon, TagIcon, TodayIcon, SomedayIcon, CalendarIcon } from "./icons";
+import { ChecklistIcon, FlagIcon, MoonIcon, RepeatIcon, TagIcon, TodayIcon, SomedayIcon, CalendarIcon } from "./icons";
 import { keep, setEditing } from "./state";
 import { Checkbox } from "./TaskRow";
 import Checklist from "./Checklist";
 import Tags from "./Tags";
 import Notes from "./Notes";
 import { openPicker } from "./WhenPicker";
+import { decode, openRepeat, repeatSet, summary } from "./RepeatPicker";
 
 export default function TaskEditor(props: { uid: string }) {
   const [detail, setDetail] = createSignal<TaskDetail | null>(null);
@@ -24,6 +25,13 @@ export default function TaskEditor(props: { uid: string }) {
     setDetail(d);
     return d;
   };
+
+  createEffect(
+    () => repeatSet(),
+    (uids) => {
+      if (uids.includes(props.uid)) load();
+    },
+  );
 
   onSettled(() => {
     load().then((d) => {
@@ -128,6 +136,14 @@ export default function TaskEditor(props: { uid: string }) {
                     {t("deadlineOn", deadlineText(tk().deadline!))}
                   </span>
                 </Show>
+                <Show when={decode(tk().repeat)}>
+                  {(r) => (
+                    <span class="badge" onClick={(e) => openRepeat([props.uid], e.currentTarget)}>
+                      <RepeatIcon size={12} />
+                      {summary(r())}
+                    </span>
+                  )}
+                </Show>
               </>
             )}
           </Show>
@@ -151,6 +167,11 @@ export default function TaskEditor(props: { uid: string }) {
           <Show when={!task()?.deadline}>
             <button title={t("deadline")} onClick={(e) => openPicker("deadline", [props.uid], e.currentTarget)}>
               <FlagIcon size={15} />
+            </button>
+          </Show>
+          <Show when={task() && !task()!.repeat && task()!.status === "OPEN"}>
+            <button title={t("repeat")} onClick={(e) => openRepeat([props.uid], e.currentTarget)}>
+              <RepeatIcon size={15} />
             </button>
           </Show>
         </div>

@@ -536,6 +536,17 @@ impl Store {
         self.edit(uids, |t| t.deadline = deadline)
     }
 
+    // the next round counts from the start date, so it needs one
+    pub fn set_repeat(&self, uids: &[String], rule: Option<&RepeatRule>, today: NaiveDate) -> Result<()> {
+        self.edit(uids, |t| {
+            t.repeat = rule.map(RepeatRule::encode);
+            if rule.is_some() && (t.start_date.is_none() || t.start != Start::Anytime) {
+                t.start = Start::Anytime;
+                t.start_date = Some(today);
+            }
+        })
+    }
+
     pub fn set_status(&mut self, uids: &[String], status: Status, today: NaiveDate) -> Result<()> {
         let now = now_millis();
         self.transaction(|s| {
@@ -1084,6 +1095,23 @@ mod tests {
         assert_eq!(s.checklist(&next).unwrap().len(), 1);
         s.set_status(&[a], Status::Open, today).unwrap();
         assert!(s.task(&next).unwrap().is_none());
+    }
+
+    #[test]
+    fn a_repeat_starts_today_when_the_to_do_has_no_date() {
+        let mut s = Store::in_memory().unwrap();
+        let today = day("2026-12-18");
+        let a = s.add_task(NewTask { title: "Bins".into(), ..Default::default() }, today).unwrap();
+        let b = s.add_task(NewTask { title: "Haircut".into(), when: Some(When::On { date: day("2026-12-30") }), ..Default::default() }, today).unwrap();
+        let rule = RepeatRule::decode("S|WEEK|2|4").unwrap();
+        s.set_repeat(&[a.clone(), b.clone()], Some(&rule), today).unwrap();
+        let (a_task, b_task) = (s.task(&a).unwrap().unwrap(), s.task(&b).unwrap().unwrap());
+        assert_eq!(a_task.repeat.as_deref(), Some("S|WEEK|2|4"));
+        assert_eq!((a_task.start, a_task.start_date), (Start::Anytime, Some(today)));
+        assert_eq!(b_task.start_date, Some(day("2026-12-30")));
+        s.set_repeat(&[a.clone()], None, today).unwrap();
+        let a_task = s.task(&a).unwrap().unwrap();
+        assert_eq!((a_task.repeat, a_task.start_date), (None, Some(today)));
     }
 
     #[test]

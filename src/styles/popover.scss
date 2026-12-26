@@ -184,3 +184,108 @@ html.glass .popover .option,
 html.glass .popover-search {
   border-radius: 8px;
 }
+
+.repeat-picker {
+  width: 272px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  outline: none;
+
+  .segmented {
+    display: flex;
+    padding: 2px;
+    border-radius: 7px;
+    background: var(--field);
+
+    button {
+      flex: 1;
+      padding: 3px 2px;
+      border-radius: 5px;
+      font-size: 12px;
+      white-space: nowrap;
+
+      &.on {
+        background: var(--card);
+        box-shadow: 0 0 0 0.5px rgba(0, 0, 0, 0.12), 0 1px 2px rgba(0, 0, 0, 0.1);
+      }
+    }
+  }
+
+  .every {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 13px;
+    padding-left: 2px;
+  }
+
+  .stepper {
+    display: flex;
+    align-items: center;
+    border-radius: 6px;
+    background: var(--field);
+
+    button {
+      width: 24px;
+      height: 22px;
+      font-size: 14px;
+
+      &:disabled {
+        color: var(--text-3);
+      }
+    }
+
+    span {
+      min-width: 22px;
+      text-align: center;
+      font-size: 13px;
+      font-variant-numeric: tabular-nums;
+    }
+  }
+
+  .weekdays {
+    display: flex;
+    justify-content: space-between;
+
+    button {
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      background: var(--field);
+      font-size: 12px;
+
+      &.on {
+        background: var(--accent);
+        color: #fff;
+      }
+    }
+  }
+
+  .repeat-summary {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12px;
+    color: var(--text-2);
+    padding-left: 2px;
+  }
+
+  .repeat-buttons {
+    display: flex;
+    gap: 6px;
+
+    button {
+      flex: 1;
+      padding: 4px;
+      border-radius: 6px;
+      background: var(--field);
+      font-size: 12.5px;
+    }
+
+    .primary {
+      background: var(--accent);
+      color: #fff;
+    }
+  }
+}

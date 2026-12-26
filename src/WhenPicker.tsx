@@ -33,7 +33,7 @@ export function openPicker(
   setPicker({ mode, uids, project, x: Math.max(8, Math.min(x, window.innerWidth - 244)), y, onPick });
 }
 
-function firstDayOfWeek(): number {
+export function firstDayOfWeek(): number {
   const region = (locale.split(/[-_]/)[1] || "").toUpperCase();
   return ["US", "CA", "MX", "BR", "JP", "KR", "TW", "IL", "PH"].includes(region) ? 0 : 1;
 }

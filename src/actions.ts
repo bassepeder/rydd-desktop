@@ -1,6 +1,7 @@
 import { api, TaskRow, When } from "./api";
 import { addTaskHere, sectionOf, toggleTask } from "./ListView";
 import { openPicker } from "./WhenPicker";
+import { openRepeat } from "./RepeatPicker";
 import { setFinder } from "./Finder";
 import { editing, items, keep, selection, setEditing, setSelection, taskRows, view } from "./state";
 
@@ -59,6 +60,10 @@ export function schedule(when: When | null) {
 export function pickWhen(mode: "when" | "deadline") {
   if (!uids().length) return;
   openPicker(mode, uids(), rowElement(uids()[0]));
+}
+
+export function pickRepeat() {
+  if (uids().length) openRepeat(uids(), rowElement(uids()[0]));
 }
 
 export function moveSelectedTo() {
