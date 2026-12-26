@@ -1103,10 +1103,10 @@ mod tests {
         let today = day("2026-12-18");
         let a = s.add_task(NewTask { title: "Bins".into(), ..Default::default() }, today).unwrap();
         let b = s.add_task(NewTask { title: "Haircut".into(), when: Some(When::On { date: day("2026-12-30") }), ..Default::default() }, today).unwrap();
-        let rule = RepeatRule::decode("S|WEEK|2|4").unwrap();
+        let rule = RepeatRule::decode("S|WEEK|2|4|").unwrap();
         s.set_repeat(&[a.clone(), b.clone()], Some(&rule), today).unwrap();
         let (a_task, b_task) = (s.task(&a).unwrap().unwrap(), s.task(&b).unwrap().unwrap());
-        assert_eq!(a_task.repeat.as_deref(), Some("S|WEEK|2|4"));
+        assert_eq!(a_task.repeat.as_deref(), Some("S|WEEK|2|4|"));
         assert_eq!((a_task.start, a_task.start_date), (Start::Anytime, Some(today)));
         assert_eq!(b_task.start_date, Some(day("2026-12-30")));
         s.set_repeat(&[a.clone()], None, today).unwrap();

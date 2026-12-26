@@ -212,6 +212,18 @@ html.glass .popover-search {
     }
   }
 
+  .month-day {
+    display: flex;
+    gap: 6px;
+
+    select {
+      flex: 1;
+      min-width: 0;
+      font: inherit;
+      font-size: 12px;
+    }
+  }
+
   .every {
     display: flex;
     align-items: center;
