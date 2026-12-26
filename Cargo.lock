@@ -3526,7 +3526,7 @@ checksum = "cf54715a573b99ac80df0bc206da022bcd442c974952c7b9720069370852e21f"
 
 [[package]]
 name = "rydd"
-version = "1.1.0"
+version = "1.2.0"
 dependencies = [
  "aws-lc-rs",
  "base64 0.23.1",
@@ -3557,7 +3557,7 @@ dependencies = [
 
 [[package]]
 name = "rydd-cli"
-version = "1.1.0"
+version = "1.2.0"
 dependencies = [
  "chrono",
  "dirs 7.0.0",
@@ -3568,7 +3568,7 @@ dependencies = [
 
 [[package]]
 name = "rydd-core"
-version = "1.1.0"
+version = "1.2.0"
 dependencies = [
  "chrono",
  "md-5",
