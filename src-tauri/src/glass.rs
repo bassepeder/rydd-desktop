@@ -15,9 +15,7 @@ pub fn sidebar_glass(window: tauri::WebviewWindow, width: f64) -> Option<&'stati
         // 27 put sidebars back against the edges
         let floating = !objc2::available!(macos = 27.0);
         let ns_window = window.ns_window().ok()? as usize;
-        window
-            .run_on_main_thread(move || unsafe { mac::place(&*(ns_window as *const _), width, floating) })
-            .ok()?;
+        window.run_on_main_thread(move || unsafe { mac::place(&*(ns_window as *const _), width, floating) }).ok()?;
         Some(if floating { "floating" } else { "flush" })
     }
     #[cfg(not(target_os = "macos"))]
@@ -29,8 +27,8 @@ pub fn sidebar_glass(window: tauri::WebviewWindow, width: f64) -> Option<&'stati
 
 #[cfg(target_os = "macos")]
 mod mac {
-    use objc2::rc::Retained;
     use objc2::MainThreadMarker;
+    use objc2::rc::Retained;
     use objc2_app_kit::{NSAutoresizingMaskOptions, NSGlassEffectView, NSWindow, NSWindowOrderingMode};
     use objc2_foundation::{NSPoint, NSRect, NSSize};
     use std::cell::RefCell;
@@ -65,9 +63,7 @@ mod mac {
             if floating {
                 view.setCornerRadius(RADIUS);
             }
-            view.setAutoresizingMask(
-                NSAutoresizingMaskOptions::ViewHeightSizable | NSAutoresizingMaskOptions::ViewMaxXMargin,
-            );
+            view.setAutoresizingMask(NSAutoresizingMaskOptions::ViewHeightSizable | NSAutoresizingMaskOptions::ViewMaxXMargin);
             // over the sidebar material, glass can't blur what's behind the window
             let webview = content.subviews().lastObject();
             content.addSubview_positioned_relativeTo(&view, NSWindowOrderingMode::Below, webview.as_deref());

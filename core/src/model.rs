@@ -96,11 +96,7 @@ impl Task {
             return Some(When::Someday);
         }
         let date = self.start_date?;
-        Some(if date <= today {
-            if self.evening { When::Evening } else { When::Today }
-        } else {
-            When::On { date }
-        })
+        Some(if date <= today { if self.evening { When::Evening } else { When::Today } } else { When::On { date } })
     }
 
     pub fn schedule(&mut self, choice: Option<&When>, today: NaiveDate) {

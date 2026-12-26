@@ -78,14 +78,8 @@ CREATE TABLE settings (
 
 const NOW: &str = "CAST((julianday('now') - 2440587.5) * 86400000 AS INTEGER)";
 
-pub const SYNCED: [(&str, &str); 6] = [
-    ("areas", "area"),
-    ("projects", "project"),
-    ("headings", "heading"),
-    ("tasks", "task"),
-    ("checklist", "checklist"),
-    ("tags", "tag"),
-];
+pub const SYNCED: [(&str, &str); 6] =
+    [("areas", "area"), ("projects", "project"), ("headings", "heading"), ("tasks", "task"), ("checklist", "checklist"), ("tags", "tag")];
 
 // -1 marks a row made here, sync writes the other device's updated_at as it is, even 0
 fn sync_schema() -> String {

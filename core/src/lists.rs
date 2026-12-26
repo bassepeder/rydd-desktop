@@ -538,7 +538,12 @@ mod tests {
             .unwrap();
         s.add_task(NewTask { title: "Socks".into(), destination: Some(Destination::Heading(h)), ..Default::default() }, today).unwrap();
         s.add_task(
-            NewTask { title: "Visa".into(), destination: Some(Destination::Project(p.clone())), when: Some(When::Someday), ..Default::default() },
+            NewTask {
+                title: "Visa".into(),
+                destination: Some(Destination::Project(p.clone())),
+                when: Some(When::Someday),
+                ..Default::default()
+            },
             today,
         )
         .unwrap();

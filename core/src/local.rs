@@ -1,6 +1,6 @@
-use crate::model::{new_uid, Destination};
-use crate::store::{now_millis, Result, Store};
-use crate::sync::{link_uid, SyncContent};
+use crate::model::{Destination, new_uid};
+use crate::store::{Result, Store, now_millis};
+use crate::sync::{SyncContent, link_uid};
 use rusqlite::params;
 use std::collections::HashSet;
 
@@ -50,10 +50,8 @@ impl Store {
             let gone: Vec<String> = stmt.query_map([kind], |r| r.get(0))?.collect::<Result<_>>()?;
             for old in gone {
                 self.conn.execute(&format!("UPDATE {table} SET uid = ?2 WHERE uid = ?1"), params![old, new_uid()])?;
-                self.conn.execute(
-                    "INSERT OR REPLACE INTO tombstones (kind, uid, deleted_at) VALUES (?1, ?2, ?3)",
-                    params![kind, old, now],
-                )?;
+                self.conn
+                    .execute("INSERT OR REPLACE INTO tombstones (kind, uid, deleted_at) VALUES (?1, ?2, ?3)", params![kind, old, now])?;
             }
         }
         Ok(())
@@ -104,7 +102,10 @@ impl Store {
 
     pub fn mark_synced(&self, c: &SyncContent) -> Result<()> {
         let mut stmt = self.conn.prepare("INSERT OR IGNORE INTO synced (kind, uid) VALUES (?1, ?2)")?;
-        let rows = c.areas.iter().map(|r| ("area", r.uid.clone()))
+        let rows = c
+            .areas
+            .iter()
+            .map(|r| ("area", r.uid.clone()))
             .chain(c.projects.iter().map(|r| ("project", r.uid.clone())))
             .chain(c.headings.iter().map(|r| ("heading", r.uid.clone())))
             .chain(c.tasks.iter().map(|r| ("task", r.uid.clone())))
@@ -203,8 +204,11 @@ mod tests {
     fn deleting_a_local_area_keeps_what_was_in_it_local() {
         let mut s = Store::in_memory().unwrap();
         let area = s.add_area("Work").unwrap();
-        s.add_task(NewTask { title: "Standup notes".into(), destination: Some(Destination::Area(area.clone())), ..Default::default() }, today())
-            .unwrap();
+        s.add_task(
+            NewTask { title: "Standup notes".into(), destination: Some(Destination::Area(area.clone())), ..Default::default() },
+            today(),
+        )
+        .unwrap();
         s.set_area_local(&area, true).unwrap();
         s.delete_area(&area).unwrap();
         assert!(s.export_content().unwrap().tasks.is_empty());

@@ -202,7 +202,13 @@ impl SyncRow for SyncArea {
         self.updated_at
     }
     fn text(&self) -> String {
-        format!("SyncArea(uid={}, updatedAt={}, title={}, sortOrder={})", self.uid, self.updated_at, self.title, float_text(self.sort_order))
+        format!(
+            "SyncArea(uid={}, updatedAt={}, title={}, sortOrder={})",
+            self.uid,
+            self.updated_at,
+            self.title,
+            float_text(self.sort_order)
+        )
     }
 }
 
@@ -576,13 +582,11 @@ impl Store {
         };
         let links = {
             let mut stmt = c.prepare("SELECT task, tag, updated_at FROM task_tags")?;
-            stmt.query_map([], |r| Ok(SyncLink { task: r.get(0)?, tag: r.get(1)?, updated_at: r.get(2)? }))?
-                .collect::<Result<_>>()?
+            stmt.query_map([], |r| Ok(SyncLink { task: r.get(0)?, tag: r.get(1)?, updated_at: r.get(2)? }))?.collect::<Result<_>>()?
         };
         let deleted = {
             let mut stmt = c.prepare("SELECT kind, uid, deleted_at FROM tombstones")?;
-            stmt.query_map([], |r| Ok(SyncDeleted { kind: r.get(0)?, uid: r.get(1)?, at: r.get(2)? }))?
-                .collect::<Result<_>>()?
+            stmt.query_map([], |r| Ok(SyncDeleted { kind: r.get(0)?, uid: r.get(1)?, at: r.get(2)? }))?.collect::<Result<_>>()?
         };
         Ok(SyncContent { areas, projects, headings, tasks, checklist, tags, links, deleted })
     }
@@ -911,7 +915,15 @@ mod tests {
         let mut a = Store::in_memory().unwrap();
         let today = chrono::NaiveDate::from_ymd_opt(2026, 10, 30).unwrap();
         let uid = a
-            .add_task(crate::store::NewTask { title: "Milk".into(), tags: vec!["Errand".into()], checklist: vec!["Oat".into()], ..Default::default() }, today)
+            .add_task(
+                crate::store::NewTask {
+                    title: "Milk".into(),
+                    tags: vec!["Errand".into()],
+                    checklist: vec!["Oat".into()],
+                    ..Default::default()
+                },
+                today,
+            )
             .unwrap();
         let content = a.sync_content().unwrap();
         let b = Store::in_memory().unwrap();

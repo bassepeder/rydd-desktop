@@ -94,7 +94,10 @@ mod tests {
             let text = code.to_string();
             assert_eq!(text.len(), 32);
             assert_eq!(Code::parse(&text), Some(code));
-            assert_eq!(Code::parse(&format!(" {} ", text.to_lowercase().replace('-', " ").replace('0', "o").replace('1', "l"))), Some(code));
+            assert_eq!(
+                Code::parse(&format!(" {} ", text.to_lowercase().replace('-', " ").replace('0', "o").replace('1', "l"))),
+                Some(code)
+            );
         }
         for wrong in ["", "K7QF", "U7QF-2M9D-TX4H-WB6R-9ZPC-3NVA-5E", "K7QF-2M9D-TX4H-WB6R-9ZPC-3NVA-5EE"] {
             assert_eq!(Code::parse(wrong), None);

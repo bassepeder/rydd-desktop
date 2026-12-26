@@ -44,11 +44,8 @@ impl RepeatRule {
             "YEAR" => Unit::Year,
             _ => Unit::Week,
         };
-        let mut weekdays: Vec<Weekday> = parts[3]
-            .split(',')
-            .filter_map(|d| d.parse::<u8>().ok())
-            .filter_map(|d| Weekday::try_from(d.checked_sub(1)?).ok())
-            .collect();
+        let mut weekdays: Vec<Weekday> =
+            parts[3].split(',').filter_map(|d| d.parse::<u8>().ok()).filter_map(|d| Weekday::try_from(d.checked_sub(1)?).ok()).collect();
         weekdays.sort_by_key(|d| d.num_days_from_monday());
         weekdays.dedup();
         let month_day = match parts.get(4).copied().unwrap_or("") {
@@ -60,7 +57,13 @@ impl RepeatRule {
             "LAST" => MonthDay::Last,
             _ => MonthDay::SameDate,
         };
-        Some(RepeatRule { after_completion: parts[0] == "A", unit, interval: parts[2].parse::<u32>().unwrap_or(1).max(1), weekdays, month_day })
+        Some(RepeatRule {
+            after_completion: parts[0] == "A",
+            unit,
+            interval: parts[2].parse::<u32>().unwrap_or(1).max(1),
+            weekdays,
+            month_day,
+        })
     }
 
     pub fn encode(&self) -> String {

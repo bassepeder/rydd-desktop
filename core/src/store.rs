@@ -1,6 +1,6 @@
 use crate::db::{self, OpenError};
 use crate::model::*;
-use crate::repeat::{derived_uid, RepeatRule};
+use crate::repeat::{RepeatRule, derived_uid};
 use crate::undo::{self, History};
 use chrono::NaiveDate;
 use rusqlite::{Connection, OptionalExtension, Row, params};
@@ -131,10 +131,8 @@ impl Store {
 
     // only for the app when it starts, a blank to-do can be one that's being typed
     pub fn tidy(&self) -> Result<()> {
-        self.conn.execute(
-            "DELETE FROM tasks WHERE TRIM(title) = '' AND TRIM(notes) = '' AND uid NOT IN (SELECT task FROM checklist)",
-            [],
-        )?;
+        self.conn
+            .execute("DELETE FROM tasks WHERE TRIM(title) = '' AND TRIM(notes) = '' AND uid NOT IN (SELECT task FROM checklist)", [])?;
         let month_ago = now_millis() - 30 * 86_400_000;
         self.conn.execute("DELETE FROM tasks WHERE trashed_at < ?1", [month_ago])?;
         self.conn.execute("DELETE FROM projects WHERE trashed_at < ?1", [month_ago])?;
@@ -157,9 +155,7 @@ impl Store {
     }
 
     pub fn task(&self, uid: &str) -> Result<Option<Task>> {
-        self.conn
-            .query_row(&format!("SELECT {TASK_COLS} FROM tasks WHERE uid = ?1"), [uid], task_row)
-            .optional()
+        self.conn.query_row(&format!("SELECT {TASK_COLS} FROM tasks WHERE uid = ?1"), [uid], task_row).optional()
     }
 
     fn tasks_where(&self, clause: &str, args: impl rusqlite::Params) -> Result<Vec<Task>> {
@@ -168,9 +164,7 @@ impl Store {
     }
 
     pub fn project(&self, uid: &str) -> Result<Option<Project>> {
-        self.conn
-            .query_row(&format!("SELECT {PROJECT_COLS} FROM projects WHERE uid = ?1"), [uid], project_row)
-            .optional()
+        self.conn.query_row(&format!("SELECT {PROJECT_COLS} FROM projects WHERE uid = ?1"), [uid], project_row).optional()
     }
 
     fn projects_where(&self, clause: &str, args: impl rusqlite::Params) -> Result<Vec<Project>> {
@@ -180,14 +174,15 @@ impl Store {
 
     pub fn areas(&self) -> Result<Vec<Area>> {
         let mut stmt = self.conn.prepare("SELECT uid, title, sort_order, collapsed, local FROM areas ORDER BY sort_order")?;
-        stmt.query_map([], |r| Ok(Area { uid: r.get(0)?, title: r.get(1)?, sort_order: r.get(2)?, collapsed: r.get(3)?, local: r.get(4)? }))?
-            .collect()
+        stmt.query_map([], |r| {
+            Ok(Area { uid: r.get(0)?, title: r.get(1)?, sort_order: r.get(2)?, collapsed: r.get(3)?, local: r.get(4)? })
+        })?
+        .collect()
     }
 
     pub fn headings(&self) -> Result<Vec<Heading>> {
         let mut stmt = self.conn.prepare("SELECT uid, project, title, sort_order FROM headings ORDER BY sort_order")?;
-        stmt.query_map([], |r| Ok(Heading { uid: r.get(0)?, project: r.get(1)?, title: r.get(2)?, sort_order: r.get(3)? }))?
-            .collect()
+        stmt.query_map([], |r| Ok(Heading { uid: r.get(0)?, project: r.get(1)?, title: r.get(2)?, sort_order: r.get(3)? }))?.collect()
     }
 
     pub fn tags(&self) -> Result<Vec<Tag>> {
@@ -196,8 +191,7 @@ impl Store {
     }
 
     pub fn checklist(&self, task: &str) -> Result<Vec<ChecklistItem>> {
-        let mut stmt =
-            self.conn.prepare("SELECT uid, task, title, done, sort_order FROM checklist WHERE task = ?1 ORDER BY sort_order")?;
+        let mut stmt = self.conn.prepare("SELECT uid, task, title, done, sort_order FROM checklist WHERE task = ?1 ORDER BY sort_order")?;
         stmt.query_map([task], |r| {
             Ok(ChecklistItem { uid: r.get(0)?, task: r.get(1)?, title: r.get(2)?, done: r.get(3)?, sort_order: r.get(4)? })
         })?
@@ -514,8 +508,8 @@ impl Store {
             s.edit(uids, |t| {
                 let before = t.when(today);
                 t.schedule(choice.as_ref(), today);
-                let into_today = matches!(choice, Some(When::Today) | Some(When::Evening))
-                    && !matches!(before, Some(When::Today) | Some(When::Evening));
+                let into_today =
+                    matches!(choice, Some(When::Today) | Some(When::Evening)) && !matches!(before, Some(When::Today) | Some(When::Evening));
                 if into_today {
                     t.today_order = top - n + i;
                 }
@@ -592,7 +586,10 @@ impl Store {
                 params![derived_uid(&[&copy.uid, &item.uid]), copy.uid, item.title, item.sort_order],
             )?;
         }
-        self.conn.execute("INSERT OR IGNORE INTO task_tags (task, tag) SELECT ?1, tag FROM task_tags WHERE task = ?2", params![copy.uid, t.uid])?;
+        self.conn.execute(
+            "INSERT OR IGNORE INTO task_tags (task, tag) SELECT ?1, tag FROM task_tags WHERE task = ?2",
+            params![copy.uid, t.uid],
+        )?;
         Ok(())
     }
 
@@ -613,7 +610,11 @@ impl Store {
     pub fn reorder(&self, orders: &[(String, f64)], in_today: bool, evening: Option<bool>, heading: Option<Option<String>>) -> Result<()> {
         for (uid, order) in orders {
             self.edit(&[uid.clone()], |t| {
-                if in_today { t.today_order = *order } else { t.sort_order = *order }
+                if in_today {
+                    t.today_order = *order
+                } else {
+                    t.sort_order = *order
+                }
                 if let Some(e) = evening {
                     t.evening = e;
                 }
@@ -714,10 +715,8 @@ impl Store {
         }
         let max: Option<f64> = self.conn.query_row("SELECT MAX(sort_order) FROM tags", [], |r| r.get(0))?;
         let uid = new_uid();
-        self.conn.execute(
-            "INSERT INTO tags (uid, title, sort_order) VALUES (?1, ?2, ?3)",
-            params![uid, title, max.unwrap_or(0.0) + 1.0],
-        )?;
+        self.conn
+            .execute("INSERT INTO tags (uid, title, sort_order) VALUES (?1, ?2, ?3)", params![uid, title, max.unwrap_or(0.0) + 1.0])?;
         Ok(uid)
     }
 
@@ -944,10 +943,7 @@ impl Store {
             Some(_) => (Start::Anytime, Some(today)),
             None => (Start::Anytime, None),
         };
-        self.conn.execute(
-            "UPDATE projects SET start = ?2, start_date = ?3 WHERE uid = ?1",
-            params![uid, start.as_str(), date],
-        )?;
+        self.conn.execute("UPDATE projects SET start = ?2, start_date = ?3 WHERE uid = ?1", params![uid, start.as_str(), date])?;
         Ok(())
     }
 
@@ -968,10 +964,7 @@ impl Store {
                 t.status = status;
                 t.completed_at = Some(now);
             })?;
-            s.conn.execute(
-                "UPDATE projects SET status = ?2, completed_at = ?3 WHERE uid = ?1",
-                params![uid, status.as_str(), now],
-            )?;
+            s.conn.execute("UPDATE projects SET status = ?2, completed_at = ?3 WHERE uid = ?1", params![uid, status.as_str(), now])?;
             Ok(())
         })
     }
@@ -1000,10 +993,8 @@ impl Store {
     pub fn add_area(&self, title: &str) -> Result<String> {
         let max: Option<f64> = self.conn.query_row("SELECT MAX(sort_order) FROM areas", [], |r| r.get(0))?;
         let uid = new_uid();
-        self.conn.execute(
-            "INSERT INTO areas (uid, title, sort_order) VALUES (?1, ?2, ?3)",
-            params![uid, title, max.unwrap_or(0.0) + 1.0],
-        )?;
+        self.conn
+            .execute("INSERT INTO areas (uid, title, sort_order) VALUES (?1, ?2, ?3)", params![uid, title, max.unwrap_or(0.0) + 1.0])?;
         Ok(uid)
     }
 
@@ -1085,7 +1076,12 @@ mod tests {
     fn ticking_off_a_repeating_to_do_makes_the_next_round() {
         let mut s = Store::in_memory().unwrap();
         let today = day("2026-11-13");
-        let a = s.add_task(NewTask { title: "Water plants".into(), when: Some(When::Today), checklist: vec!["Ferns".into()], ..Default::default() }, today).unwrap();
+        let a = s
+            .add_task(
+                NewTask { title: "Water plants".into(), when: Some(When::Today), checklist: vec!["Ferns".into()], ..Default::default() },
+                today,
+            )
+            .unwrap();
         s.conn.execute("UPDATE tasks SET repeat = 'S|WEEK|1|' WHERE uid = ?1", [&a]).unwrap();
         s.set_status(&[a.clone()], Status::Completed, today).unwrap();
         let next = derived_uid(&[&a, "2026-11-20"]);
@@ -1102,7 +1098,9 @@ mod tests {
         let mut s = Store::in_memory().unwrap();
         let today = day("2026-12-18");
         let a = s.add_task(NewTask { title: "Bins".into(), ..Default::default() }, today).unwrap();
-        let b = s.add_task(NewTask { title: "Haircut".into(), when: Some(When::On { date: day("2026-12-30") }), ..Default::default() }, today).unwrap();
+        let b = s
+            .add_task(NewTask { title: "Haircut".into(), when: Some(When::On { date: day("2026-12-30") }), ..Default::default() }, today)
+            .unwrap();
         let rule = RepeatRule::decode("S|WEEK|2|4|").unwrap();
         s.set_repeat(&[a.clone(), b.clone()], Some(&rule), today).unwrap();
         let (a_task, b_task) = (s.task(&a).unwrap().unwrap(), s.task(&b).unwrap().unwrap());

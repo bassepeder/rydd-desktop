@@ -15,8 +15,8 @@ pub mod terminal;
 use commands::*;
 use rydd_core::db::OpenError;
 use std::sync::Mutex;
-use tauri::{Emitter, Manager};
 use tauri::plugin::Builder as PluginBuilder;
+use tauri::{Emitter, Manager};
 use tauri_plugin_dialog::{DialogExt, MessageDialogButtons};
 use tauri_plugin_window_state::StateFlags;
 
@@ -31,7 +31,11 @@ pub(crate) fn norwegian() -> bool {
 
 fn ask_to_update(app: &tauri::AppHandle, norwegian: bool) {
     let (title, text, quit) = if norwegian {
-        ("Oppdater Rydd", "Gjøremålene dine ble sist brukt i en nyere versjon av Rydd. Installer den nyeste versjonen for å åpne dem her.", "Avslutt")
+        (
+            "Oppdater Rydd",
+            "Gjøremålene dine ble sist brukt i en nyere versjon av Rydd. Installer den nyeste versjonen for å åpne dem her.",
+            "Avslutt",
+        )
     } else {
         ("Update Rydd", "Your to-dos were last used in a newer version of Rydd. Install the latest version to open them here.", "Quit")
     };
@@ -62,16 +66,14 @@ pub fn run() {
                 .build(),
         )
         .menu(move |app| menu::build(app, norwegian))
-        .on_menu_event(|app, event| {
-            match event.id().0.as_str() {
-                "settings" => {
-                    let _ = settings::open(app);
-                }
-                #[cfg(target_os = "macos")]
-                "install-command" => terminal::install(app),
-                id => {
-                    let _ = app.emit("menu", id);
-                }
+        .on_menu_event(|app, event| match event.id().0.as_str() {
+            "settings" => {
+                let _ = settings::open(app);
+            }
+            #[cfg(target_os = "macos")]
+            "install-command" => terminal::install(app),
+            id => {
+                let _ = app.emit("menu", id);
             }
         })
         .plugin(tauri_plugin_dialog::init())

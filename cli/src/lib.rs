@@ -63,8 +63,7 @@ fn open(db: Option<PathBuf>) -> Result<Store, String> {
         }
     };
     Store::open(&path).map_err(|e| match e {
-        OpenError::Newer => "Your to-dos were last used in a newer version of Rydd. Install the latest version to use them here."
-            .into(),
+        OpenError::Newer => "Your to-dos were last used in a newer version of Rydd. Install the latest version to use them here.".into(),
         e => e.to_string(),
     })
 }
@@ -252,14 +251,8 @@ impl Cli<'_> {
             }
             return self.print(&tasks);
         }
-        let reminders: HashMap<String, String> = self
-            .store
-            .snapshot(&[])
-            .map_err(err)?
-            .tasks
-            .into_iter()
-            .filter_map(|t| Some((t.uid, t.reminder?)))
-            .collect();
+        let reminders: HashMap<String, String> =
+            self.store.snapshot(&[]).map_err(err)?.tasks.into_iter().filter_map(|t| Some((t.uid, t.reminder?))).collect();
         let ids = self.short_ids()?;
         let mut out = vec![];
         for section in sections.iter().filter(|s| !s.items.is_empty()) {
@@ -269,12 +262,7 @@ impl Cli<'_> {
                 .iter()
                 .map(|item| match item {
                     Item::Task(row) => self.line(row, &ids, date || row.show_date, reminders.get(&row.uid).map(String::as_str)),
-                    Item::Project(p) => Line {
-                        mark: "   ",
-                        id: String::new(),
-                        title: clean(&p.title),
-                        details: vec!["project".into()],
-                    },
+                    Item::Project(p) => Line { mark: "   ", id: String::new(), title: clean(&p.title), details: vec!["project".into()] },
                 })
                 .collect();
             match &section.header {
@@ -370,7 +358,18 @@ mod tests {
         s.add_project(None, "Kitchen renovation").unwrap();
         let out = rydd(
             &mut s,
-            &["add", "Order", "tiles", "--when", "fri 8pm", "--list=kitchen RENOVATION", "--tags", "Errand, Home", "--deadline", "in 5 days"],
+            &[
+                "add",
+                "Order",
+                "tiles",
+                "--when",
+                "fri 8pm",
+                "--list=kitchen RENOVATION",
+                "--tags",
+                "Errand, Home",
+                "--deadline",
+                "in 5 days",
+            ],
         )
         .unwrap();
         let id = id(&out);
@@ -428,7 +427,8 @@ mod tests {
     #[test]
     fn ids_get_longer_when_they_start_the_same() {
         let mut s = Store::in_memory().unwrap();
-        let uids: Vec<String> = (0..2000).map(|i| s.add_task(NewTask { title: i.to_string(), ..Default::default() }, today()).unwrap()).collect();
+        let uids: Vec<String> =
+            (0..2000).map(|i| s.add_task(NewTask { title: i.to_string(), ..Default::default() }, today()).unwrap()).collect();
         let cli = Cli { store: &mut s, dates: DateParser::new("en"), today: today(), json: false };
         let ids = cli.short_ids().unwrap();
         for uid in &uids {
@@ -454,14 +454,18 @@ mod tests {
         let uid = s.add_task(new, today()).unwrap();
         assert_eq!(
             rydd(&mut s, &["show", &uid]).unwrap(),
-            format!("[ ] Pack\n    id        {}\n    list      Inbox\n    tags      Travel\n\n    For the cabin\n    and the ferry\n\n    [ ] Boots\n", &uid[..4])
+            format!(
+                "[ ] Pack\n    id        {}\n    list      Inbox\n    tags      Travel\n\n    For the cabin\n    and the ferry\n\n    [ ] Boots\n",
+                &uid[..4]
+            )
         );
     }
 
     #[test]
     fn control_characters_stay_out_of_the_terminal() {
         let mut s = Store::in_memory().unwrap();
-        s.add_task(NewTask { title: "Fix \u{1b}[31mthe\u{7} bug".into(), notes: "a\u{1b}]0;x".into(), ..Default::default() }, today()).unwrap();
+        s.add_task(NewTask { title: "Fix \u{1b}[31mthe\u{7} bug".into(), notes: "a\u{1b}]0;x".into(), ..Default::default() }, today())
+            .unwrap();
         let out = rydd(&mut s, &["inbox"]).unwrap();
         assert!(out.ends_with("Fix [31mthe bug\n"));
         assert!(!rydd(&mut s, &["show", &id(&out)]).unwrap().contains('\u{1b}'));
@@ -479,7 +483,21 @@ mod tests {
     fn json_has_the_same_fields_every_time() {
         let mut s = Store::in_memory().unwrap();
         s.add_project(None, "Cabin").unwrap();
-        let words = ["add", "Pack", "--when", "fri 8pm", "--list", "Cabin", "--tags", "Travel", "--deadline", "fri", "--notes", "Warm\nclothes", "--json"];
+        let words = [
+            "add",
+            "Pack",
+            "--when",
+            "fri 8pm",
+            "--list",
+            "Cabin",
+            "--tags",
+            "Travel",
+            "--deadline",
+            "fri",
+            "--notes",
+            "Warm\nclothes",
+            "--json",
+        ];
         let out = rydd(&mut s, &words).unwrap();
         let uid = &s.search("pack").unwrap()[0].uid;
         assert_eq!(
@@ -526,7 +544,10 @@ mod tests {
     #[test]
     fn options_are_checked() {
         let mut s = Store::in_memory().unwrap();
-        assert_eq!(rydd(&mut s, &["add", "Read", "--wen", "fri"]).unwrap_err(), "Unknown option --wen. Put -- before a title that starts with a dash.");
+        assert_eq!(
+            rydd(&mut s, &["add", "Read", "--wen", "fri"]).unwrap_err(),
+            "Unknown option --wen. Put -- before a title that starts with a dash."
+        );
         assert_eq!(rydd(&mut s, &["add", "Read", "--when"]).unwrap_err(), "--when needs a value.");
         assert_eq!(rydd(&mut s, &["today", "--tags", "Home"]).unwrap_err(), "--tags only works with add.");
         assert!(rydd(&mut s, &["add", "--", "--wen", "is", "a", "typo"]).unwrap().ends_with("--wen is a typo\n"));

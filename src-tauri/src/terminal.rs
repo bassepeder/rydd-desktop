@@ -45,7 +45,10 @@ pub fn install(app: &AppHandle) {
         let failed = tr("Couldn’t Install the Command", "Kunne ikke installere kommandoen");
         let Ok(program) = std::env::current_exe() else { return };
         if !stays_put(&program) {
-            let text = tr("Move Rydd to the Applications folder and open it from there first.", "Flytt Rydd til Programmer-mappen og åpne den derfra først.");
+            let text = tr(
+                "Move Rydd to the Applications folder and open it from there first.",
+                "Flytt Rydd til Programmer-mappen og åpne den derfra først.",
+            );
             return say(MessageDialogKind::Warning, failed, text);
         }
         let link = Path::new(LINK);
@@ -56,8 +59,10 @@ pub fn install(app: &AppHandle) {
                 return say(MessageDialogKind::Warning, failed, text);
             }
             Found::Nothing | Found::OldLink => {
-                let prompt = tr("Rydd wants to add the rydd command to /usr/local/bin.", "Rydd vil legge kommandoen rydd i /usr/local/bin.");
-                let out = Command::new("/usr/bin/osascript").args(["-e", SCRIPT, "/usr/local/bin"]).arg(&program).args([LINK, prompt]).output();
+                let prompt =
+                    tr("Rydd wants to add the rydd command to /usr/local/bin.", "Rydd vil legge kommandoen rydd i /usr/local/bin.");
+                let out =
+                    Command::new("/usr/bin/osascript").args(["-e", SCRIPT, "/usr/local/bin"]).arg(&program).args([LINK, prompt]).output();
                 if look(link, &program) != Found::Installed {
                     let error = out.map_or_else(|e| e.to_string(), |o| String::from_utf8_lossy(&o.stderr).trim().to_string());
                     // canceled in the password prompt

@@ -191,10 +191,7 @@ fn activate(pid: i32) -> bool {
     // since macOS 14 the app in front has to give way first
     if objc2::available!(macos = 14.0) {
         NSApplication::sharedApplication(mtm).yieldActivationToApplication(&other);
-        return other.activateFromApplication_options(
-            &NSRunningApplication::currentApplication(),
-            NSApplicationActivationOptions::empty(),
-        );
+        return other.activateFromApplication_options(&NSRunningApplication::currentApplication(), NSApplicationActivationOptions::empty());
     }
     other.activateWithOptions(NSApplicationActivationOptions::empty())
 }

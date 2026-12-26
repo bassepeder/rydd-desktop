@@ -38,11 +38,7 @@ pub fn by_day(events: &[Event], from: NaiveDate, days: u32) -> Vec<Day> {
         }
         let events = on
             .into_iter()
-            .map(|e| Shown {
-                title: e.title.clone(),
-                time: timed(e).then(|| e.start.format("%H:%M").to_string()),
-                color: e.color.clone(),
-            })
+            .map(|e| Shown { title: e.title.clone(), time: timed(e).then(|| e.start.format("%H:%M").to_string()), color: e.color.clone() })
             .collect();
         out.push(Day { date, events });
     }

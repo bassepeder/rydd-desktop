@@ -48,9 +48,7 @@ const ENGLISH: Words = Words {
     pm: &["pm", "p"],
     am: &["am", "a"],
     weekdays: ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"],
-    month_names: [
-        "january", "february", "march", "april", "may", "june", "july", "august", "september", "october", "november", "december",
-    ],
+    month_names: ["january", "february", "march", "april", "may", "june", "july", "august", "september", "october", "november", "december"],
     short_months: ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sept", "oct", "nov", "dec"],
 };
 
@@ -71,9 +69,7 @@ const NORWEGIAN: Words = Words {
     pm: &[],
     am: &[],
     weekdays: ["mandag", "tirsdag", "onsdag", "torsdag", "fredag", "lørdag", "søndag"],
-    month_names: [
-        "januar", "februar", "mars", "april", "mai", "juni", "juli", "august", "september", "oktober", "november", "desember",
-    ],
+    month_names: ["januar", "februar", "mars", "april", "mai", "juni", "juli", "august", "september", "oktober", "november", "desember"],
     short_months: ["jan", "feb", "mar", "apr", "mai", "jun", "jul", "aug", "sep", "okt", "nov", "des"],
 };
 

@@ -1,5 +1,5 @@
 use crate::model::{Destination, Status};
-use crate::store::{now_millis, NewTask, Result, Store};
+use crate::store::{NewTask, Result, Store, now_millis};
 use chrono::NaiveDate;
 use regex::Regex;
 use rusqlite::params;
@@ -33,8 +33,7 @@ pub struct Issue {
     pub state: String,
 }
 
-static GITHUB: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(r"https://github\.com/([\w.-]+/[\w.-]+)/(issues|pull)/(\d+)").unwrap());
+static GITHUB: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"https://github\.com/([\w.-]+/[\w.-]+)/(issues|pull)/(\d+)").unwrap());
 // the /-/ is how GitLab marks the end of a project path, so any host works
 static GITLAB: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"https://([\w.-]+(?::\d+)?)/((?:[\w.-]+/)+[\w.-]+)/-/(issues|merge_requests)/(\d+)").unwrap());
@@ -75,7 +74,8 @@ impl Store {
             let mut stmt = self.conn.prepare("SELECT url, checked_at FROM issues")?;
             stmt.query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?.collect::<Result<_>>()?
         };
-        let mut stmt = self.conn.prepare("SELECT notes FROM tasks WHERE status = 'OPEN' AND trashed_at IS NULL AND notes LIKE '%https://%'")?;
+        let mut stmt =
+            self.conn.prepare("SELECT notes FROM tasks WHERE status = 'OPEN' AND trashed_at IS NULL AND notes LIKE '%https://%'")?;
         let notes: Vec<String> = stmt.query_map([], |r| r.get(0))?.collect::<Result<_>>()?;
         let mut links: Vec<IssueLink> = notes.iter().filter_map(|n| find_link(n)).collect::<HashSet<_>>().into_iter().collect();
         links.sort_by_key(|l| checked.get(&l.url).copied().unwrap_or(0));
@@ -96,9 +96,11 @@ impl Store {
     }
 
     pub fn add_issue(&mut self, issue: &Issue, destination: Destination, today: NaiveDate) -> Result<String> {
-        let task = NewTask { title: issue.title.clone(), notes: issue.link.url.clone(), destination: Some(destination), ..Default::default() };
+        let task =
+            NewTask { title: issue.title.clone(), notes: issue.link.url.clone(), destination: Some(destination), ..Default::default() };
         let uid = self.add_task(task, today)?;
-        self.conn.execute("INSERT OR REPLACE INTO issue_imports (url, imported_at) VALUES (?1, ?2)", params![issue.link.url, now_millis()])?;
+        self.conn
+            .execute("INSERT OR REPLACE INTO issue_imports (url, imported_at) VALUES (?1, ?2)", params![issue.link.url, now_millis()])?;
         self.save_issue(issue)?;
         Ok(uid)
     }
@@ -114,7 +116,8 @@ impl Store {
 
     pub fn tick_off_closed(&mut self, today: NaiveDate) -> Result<usize> {
         let states = self.issue_states()?;
-        let mut stmt = self.conn.prepare("SELECT uid, notes FROM tasks WHERE status = 'OPEN' AND trashed_at IS NULL AND notes LIKE '%https://%'")?;
+        let mut stmt =
+            self.conn.prepare("SELECT uid, notes FROM tasks WHERE status = 'OPEN' AND trashed_at IS NULL AND notes LIKE '%https://%'")?;
         let open: Vec<(String, String)> = stmt.query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?.collect::<Result<_>>()?;
         drop(stmt);
         let done: Vec<String> = open

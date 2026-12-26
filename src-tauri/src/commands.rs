@@ -1,10 +1,10 @@
 use chrono::NaiveDate;
+use rydd_core::Store;
 use rydd_core::dates::{DateParser, Suggestion};
 use rydd_core::lists::{self, Section, Sidebar, View};
 use rydd_core::model::{Area, Destination, Project, Status, Task, When};
 use rydd_core::repeat::RepeatRule;
 use rydd_core::store::{NewTask, TaskDetail};
-use rydd_core::Store;
 use std::sync::Mutex;
 use std::time::Duration;
 use tauri::{AppHandle, Emitter, Manager, State};
@@ -42,11 +42,13 @@ fn changed(app: &AppHandle) {
 // something else can write to the database too
 pub fn watch(app: &AppHandle) {
     let app = app.clone();
-    std::thread::spawn(move || loop {
-        std::thread::sleep(Duration::from_secs(1));
-        let elsewhere = app.state::<Db>().0.lock().unwrap().changed_elsewhere();
-        if elsewhere.unwrap_or(false) {
-            changed(&app);
+    std::thread::spawn(move || {
+        loop {
+            std::thread::sleep(Duration::from_secs(1));
+            let elsewhere = app.state::<Db>().0.lock().unwrap().changed_elsewhere();
+            if elsewhere.unwrap_or(false) {
+                changed(&app);
+            }
         }
     });
 }

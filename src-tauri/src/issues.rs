@@ -1,10 +1,10 @@
 use crate::commands::Db;
-use rydd_core::issues::{find_link, Forge, Issue, IssueLink};
+use rydd_core::issues::{Forge, Issue, IssueLink, find_link};
 use rydd_core::model::Destination;
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use std::collections::{HashMap, HashSet};
-use std::sync::mpsc::{channel, RecvTimeoutError, Sender};
+use std::sync::mpsc::{RecvTimeoutError, Sender, channel};
 use std::sync::{Mutex, OnceLock};
 use std::time::Duration;
 use tauri::{AppHandle, Emitter, Manager};
@@ -33,10 +33,7 @@ static TOKENS: Mutex<Option<HashMap<String, Option<String>>>> = Mutex::new(None)
 fn token(account: &str) -> Option<String> {
     let mut cache = TOKENS.lock().unwrap();
     let cache = cache.get_or_insert_with(HashMap::new);
-    cache
-        .entry(account.to_string())
-        .or_insert_with(|| keyring::Entry::new(SERVICE, account).ok()?.get_password().ok())
-        .clone()
+    cache.entry(account.to_string()).or_insert_with(|| keyring::Entry::new(SERVICE, account).ok()?.get_password().ok()).clone()
 }
 
 fn save_token(account: &str, token: &str) -> Result<(), String> {
@@ -120,9 +117,15 @@ fn assigned(app: &AppHandle, c: &reqwest::blocking::Client) -> Result<Vec<Issue>
         out.extend(items.into_iter().filter_map(|i| Some(Issue { link: find_link(&i.html_url)?, title: i.title, state: "open".into() })));
     }
     if let Some((host, t)) = gitlab(app) {
-        for path in ["/issues?scope=assigned_to_me&state=opened&per_page=100", "/merge_requests?scope=assigned_to_me&state=opened&per_page=100"] {
+        for path in
+            ["/issues?scope=assigned_to_me&state=opened&per_page=100", "/merge_requests?scope=assigned_to_me&state=opened&per_page=100"]
+        {
             let items: Vec<GitlabItem> = gitlab_get(c, &host, &t, path)?;
-            out.extend(items.into_iter().filter_map(|i| Some(Issue { link: find_link(&i.web_url)?, title: i.title, state: gitlab_state(&i.state) })));
+            out.extend(
+                items
+                    .into_iter()
+                    .filter_map(|i| Some(Issue { link: find_link(&i.web_url)?, title: i.title, state: gitlab_state(&i.state) })),
+            );
         }
     }
     Ok(out)
@@ -133,7 +136,13 @@ fn look_up(app: &AppHandle, c: &reqwest::blocking::Client, link: &IssueLink) -> 
     let (title, state) = match link.forge {
         Forge::Github => {
             let i: GithubItem = github_get(c, &token("github")?, &format!("/repos/{}/{kind}/{n}", link.repo)).ok()?;
-            let state = if i.merged { "merged" } else if i.state == "open" { "open" } else { "closed" };
+            let state = if i.merged {
+                "merged"
+            } else if i.state == "open" {
+                "open"
+            } else {
+                "closed"
+            };
             (i.title, state.to_string())
         }
         Forge::Gitlab => {
@@ -215,12 +224,14 @@ pub fn start(app: &AppHandle) {
     let (tx, rx) = channel::<()>();
     let _ = WAKE.set(Mutex::new(tx));
     let app = app.clone();
-    std::thread::spawn(move || loop {
-        run(&app);
-        match rx.recv_timeout(Duration::from_secs(300)) {
-            Ok(()) => while rx.recv_timeout(Duration::from_millis(500)).is_ok() {},
-            Err(RecvTimeoutError::Timeout) => {}
-            Err(RecvTimeoutError::Disconnected) => return,
+    std::thread::spawn(move || {
+        loop {
+            run(&app);
+            match rx.recv_timeout(Duration::from_secs(300)) {
+                Ok(()) => while rx.recv_timeout(Duration::from_millis(500)).is_ok() {},
+                Err(RecvTimeoutError::Timeout) => {}
+                Err(RecvTimeoutError::Disconnected) => return,
+            }
         }
     });
 }

@@ -1,11 +1,11 @@
 use crate::commands::Db;
 use crate::seal::{self, Closed, Code};
 use rydd_core::store::now_millis;
-use rydd_core::sync::{merge, SyncContent, SyncFile};
+use rydd_core::sync::{SyncContent, SyncFile, merge};
 use serde::{Deserialize, Serialize};
 use std::hash::{DefaultHasher, Hash, Hasher};
 use std::path::{Path, PathBuf};
-use std::sync::mpsc::{channel, RecvTimeoutError, Sender};
+use std::sync::mpsc::{RecvTimeoutError, Sender, channel};
 use std::sync::{Mutex, OnceLock};
 use std::time::Duration;
 use tauri::{AppHandle, Emitter, Manager};
@@ -217,7 +217,13 @@ pub async fn choose_sync_folder(app: AppHandle, window: tauri::WebviewWindow, qu
 }
 
 #[tauri::command]
-pub async fn enter_sync_code(app: AppHandle, window: tauri::WebviewWindow, folder: PathBuf, code: String, question: Question) -> Result<bool, String> {
+pub async fn enter_sync_code(
+    app: AppHandle,
+    window: tauri::WebviewWindow,
+    folder: PathBuf,
+    code: String,
+    question: Question,
+) -> Result<bool, String> {
     let Some(code) = Code::parse(&code) else { return Ok(false) };
     join(&app, &window, &folder, Some(code), question)
 }
