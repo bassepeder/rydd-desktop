@@ -2,6 +2,7 @@ pub mod calendar;
 pub mod dates;
 pub mod db;
 pub mod issues;
+pub mod language;
 pub mod lists;
 mod local;
 pub mod model;

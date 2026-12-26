@@ -8,13 +8,16 @@ mod quick;
 mod reminders;
 mod seal;
 mod settings;
+pub mod strings;
 mod sync;
 #[cfg(target_os = "macos")]
 pub mod terminal;
 
 use commands::*;
 use rydd_core::db::OpenError;
+use rydd_core::language::Language;
 use std::sync::Mutex;
+use strings::strings;
 use tauri::plugin::Builder as PluginBuilder;
 use tauri::{Emitter, Manager};
 use tauri_plugin_dialog::{DialogExt, MessageDialogButtons};
@@ -24,48 +27,43 @@ pub fn locale() -> String {
     sys_locale::get_locale().unwrap_or_else(|| "en".into())
 }
 
-pub(crate) fn norwegian() -> bool {
-    let locale = locale();
-    ["nb", "nn", "no"].iter().any(|l| locale.starts_with(l))
+pub(crate) fn language() -> Language {
+    Language::from_locale(&locale())
 }
 
-fn ask_to_update(app: &tauri::AppHandle, norwegian: bool) {
-    let (title, text, quit) = if norwegian {
-        (
-            "Oppdater Rydd",
-            "Gjøremålene dine ble sist brukt i en nyere versjon av Rydd. Installer den nyeste versjonen for å åpne dem her.",
-            "Avslutt",
-        )
-    } else {
-        ("Update Rydd", "Your to-dos were last used in a newer version of Rydd. Install the latest version to open them here.", "Quit")
-    };
+fn ask_to_update(app: &tauri::AppHandle) {
+    let s = strings();
     // an empty window behind the message looks like everything is gone
     if let Some(w) = app.get_webview_window("main") {
         let _ = w.destroy();
     }
     let handle = app.clone();
-    app.dialog().message(text).title(title).buttons(MessageDialogButtons::OkCustom(quit.into())).show(move |_| handle.exit(0));
+    app.dialog()
+        .message(s.update_text)
+        .title(s.update_title)
+        .buttons(MessageDialogButtons::OkCustom(s.quit.into()))
+        .show(move |_| handle.exit(0));
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let locale = locale();
     let parser = rydd_core::dates::DateParser::new(&locale);
-    let norwegian = norwegian();
     tauri::Builder::default()
         .manage(parser)
         .plugin(
             PluginBuilder::<tauri::Wry>::new("locale")
                 .js_init_script(format!(
-                    "window.__RYDD_LOCALE__ = {}; window.__RYDD_GLASS__ = {}; window.__RYDD_HIDDEN__ = {};",
+                    "window.__RYDD_LOCALE__ = {}; window.__RYDD_LANGUAGE__ = {}; window.__RYDD_GLASS__ = {}; window.__RYDD_HIDDEN__ = {};",
                     serde_json::to_string(&locale).unwrap(),
+                    serde_json::to_string(language().code()).unwrap(),
                     glass::supported(),
                     // opened at login on a Mac, it waits in the Dock for reminders
                     cfg!(target_os = "macos") && std::env::args().any(|a| a == "--hidden")
                 ))
                 .build(),
         )
-        .menu(move |app| menu::build(app, norwegian))
+        .menu(menu::build)
         .on_menu_event(|app, event| match event.id().0.as_str() {
             "settings" => {
                 let _ = settings::open(app);
@@ -102,7 +100,7 @@ pub fn run() {
             std::fs::create_dir_all(&dir)?;
             let store = match rydd_core::Store::open(&dir.join("rydd.db")) {
                 Err(OpenError::Newer) => {
-                    ask_to_update(app.handle(), norwegian);
+                    ask_to_update(app.handle());
                     return Ok(());
                 }
                 store => store?,

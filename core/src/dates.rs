@@ -1,3 +1,4 @@
+use crate::language::Language;
 use crate::model::When;
 use chrono::{Datelike, Days, Months, NaiveDate, NaiveTime, Weekday};
 use regex::Regex;
@@ -87,12 +88,10 @@ pub struct DateParser {
 
 impl DateParser {
     pub fn new(locale: &str) -> DateParser {
-        let mut parts = locale.split(['-', '_']);
-        let language = parts.next().unwrap_or("en").to_lowercase();
-        let region = parts.find(|p| p.len() == 2).unwrap_or("").to_uppercase();
-        let words = match language.as_str() {
-            "nb" | "nn" | "no" => &NORWEGIAN,
-            _ => &ENGLISH,
+        let region = locale.split(['-', '_']).skip(1).find(|p| p.len() == 2).unwrap_or("").to_uppercase();
+        let words = match Language::from_locale(locale) {
+            Language::English => &ENGLISH,
+            Language::Norwegian => &NORWEGIAN,
         };
         let sunday_first = ["US", "CA", "MX", "BR", "JP", "KR", "TW", "IL", "PH"].contains(&region.as_str());
         let at = words.at.iter().map(|w| regex::escape(w)).collect::<Vec<_>>().join("|");

@@ -40,29 +40,25 @@ fn stays_put(program: &Path) -> bool {
 pub fn install(app: &AppHandle) {
     let app = app.clone();
     std::thread::spawn(move || {
-        let tr = |en: &'static str, nb: &'static str| if crate::norwegian() { nb } else { en };
+        let s = crate::strings::strings();
         let say = |kind: MessageDialogKind, title: &str, text: &str| app.dialog().message(text).title(title).kind(kind).show(|_| {});
-        let failed = tr("Couldn’t Install the Command", "Kunne ikke installere kommandoen");
+        let failed = s.install_failed;
         let Ok(program) = std::env::current_exe() else { return };
         if !stays_put(&program) {
-            let text = tr(
-                "Move Rydd to the Applications folder and open it from there first.",
-                "Flytt Rydd til Programmer-mappen og åpne den derfra først.",
-            );
-            return say(MessageDialogKind::Warning, failed, text);
+            return say(MessageDialogKind::Warning, failed, s.move_to_applications);
         }
         let link = Path::new(LINK);
         match look(link, &program) {
             Found::Installed => {}
             Found::SomethingElse => {
-                let text = tr("There’s already another rydd in /usr/local/bin.", "Det ligger allerede en annen rydd i /usr/local/bin.");
-                return say(MessageDialogKind::Warning, failed, text);
+                return say(MessageDialogKind::Warning, failed, s.another_rydd);
             }
             Found::Nothing | Found::OldLink => {
-                let prompt =
-                    tr("Rydd wants to add the rydd command to /usr/local/bin.", "Rydd vil legge kommandoen rydd i /usr/local/bin.");
-                let out =
-                    Command::new("/usr/bin/osascript").args(["-e", SCRIPT, "/usr/local/bin"]).arg(&program).args([LINK, prompt]).output();
+                let out = Command::new("/usr/bin/osascript")
+                    .args(["-e", SCRIPT, "/usr/local/bin"])
+                    .arg(&program)
+                    .args([LINK, s.install_prompt])
+                    .output();
                 if look(link, &program) != Found::Installed {
                     let error = out.map_or_else(|e| e.to_string(), |o| String::from_utf8_lossy(&o.stderr).trim().to_string());
                     // canceled in the password prompt
@@ -73,8 +69,7 @@ pub fn install(app: &AppHandle) {
                 }
             }
         }
-        let text = tr("Open a new terminal window and try: rydd today", "Åpne et nytt terminalvindu og prøv: rydd today");
-        say(MessageDialogKind::Info, tr("The rydd Command Is Installed", "Kommandoen rydd er installert"), text);
+        say(MessageDialogKind::Info, s.installed_title, s.installed_text);
     });
 }
 

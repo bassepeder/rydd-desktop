@@ -17,7 +17,7 @@ pub fn open(app: &AppHandle) -> tauri::Result<()> {
         return w.set_focus();
     }
     WebviewWindowBuilder::new(app, "settings", WebviewUrl::App("settings.html".into()))
-        .title(if crate::norwegian() { "Innstillinger" } else { "Settings" })
+        .title(crate::strings::strings().settings_title)
         .inner_size(480.0, 240.0)
         .resizable(false)
         .maximizable(false)

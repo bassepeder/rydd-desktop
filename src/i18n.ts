@@ -307,8 +307,9 @@ const nb: typeof en = {
 export type Key = keyof typeof en;
 
 export const locale: string = (window as any).__RYDD_LOCALE__ || navigator.language || "en";
-export const norwegian = /^(nb|nn|no)\b/i.test(locale);
-const strings = norwegian ? nb : en;
+// Rust picks the language, so the menus and the window always agree
+const languages = { en, nb };
+const strings = languages[(window as any).__RYDD_LANGUAGE__ as keyof typeof languages] ?? en;
 
 export function t(key: Key, ...args: (string | number)[]): string {
   return strings[key].replace(/%(\d)/g, (_, i) => String(args[Number(i) - 1] ?? ""));

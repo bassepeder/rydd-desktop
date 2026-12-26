@@ -1,15 +1,11 @@
+use crate::strings::strings;
 use tauri::menu::{AboutMetadata, Menu, MenuItem, PredefinedMenuItem, Submenu};
 use tauri::{AppHandle, Manager, State, Wry};
 
 pub struct SidebarItem(MenuItem<Wry>);
 
 fn sidebar_text(hidden: bool) -> &'static str {
-    match (hidden, crate::norwegian()) {
-        (false, false) => "Hide Sidebar",
-        (true, false) => "Show Sidebar",
-        (false, true) => "Skjul sidepanel",
-        (true, true) => "Vis sidepanel",
-    }
+    if hidden { strings().show_sidebar } else { strings().hide_sidebar }
 }
 
 #[tauri::command]
@@ -17,8 +13,8 @@ pub fn sidebar_hidden(item: State<SidebarItem>, hidden: bool) {
     let _ = item.0.set_text(sidebar_text(hidden));
 }
 
-pub fn build(app: &AppHandle, norwegian: bool) -> tauri::Result<Menu<Wry>> {
-    let tr = |en: &'static str, nb: &'static str| if norwegian { nb } else { en };
+pub fn build(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
+    let s = strings();
     let item = |id: &str, text: &str, accel: Option<&str>| MenuItem::with_id(app, id, text, true, accel);
     let sep = || PredefinedMenuItem::separator(app);
 
@@ -28,77 +24,77 @@ pub fn build(app: &AppHandle, norwegian: bool) -> tauri::Result<Menu<Wry>> {
         "Rydd",
         true,
         &[
-            &PredefinedMenuItem::about(app, Some(tr("About Rydd", "Om Rydd")), Some(about))?,
+            &PredefinedMenuItem::about(app, Some(s.about), Some(about))?,
             &sep()?,
-            &item("settings", tr("Settings…", "Innstillinger…"), Some("CmdOrCtrl+,"))?,
+            &item("settings", s.settings_menu, Some("CmdOrCtrl+,"))?,
             &sep()?,
-            &PredefinedMenuItem::services(app, Some(tr("Services", "Tjenester")))?,
+            &PredefinedMenuItem::services(app, Some(s.services))?,
             &sep()?,
-            &PredefinedMenuItem::hide(app, Some(tr("Hide Rydd", "Skjul Rydd")))?,
-            &PredefinedMenuItem::hide_others(app, Some(tr("Hide Others", "Skjul andre")))?,
-            &PredefinedMenuItem::show_all(app, Some(tr("Show All", "Vis alle")))?,
+            &PredefinedMenuItem::hide(app, Some(s.hide))?,
+            &PredefinedMenuItem::hide_others(app, Some(s.hide_others))?,
+            &PredefinedMenuItem::show_all(app, Some(s.show_all))?,
             &sep()?,
-            &PredefinedMenuItem::quit(app, Some(tr("Quit Rydd", "Avslutt Rydd")))?,
+            &PredefinedMenuItem::quit(app, Some(s.quit_rydd))?,
         ],
     )?;
     #[cfg(target_os = "macos")]
-    app_menu.insert(&item("install-command", tr("Install Command Line Tool…", "Installer kommandolinjeverktøy…"), None)?, 3)?;
+    app_menu.insert(&item("install-command", s.install_command, None)?, 3)?;
 
     let file = Submenu::with_items(
         app,
-        tr("File", "Arkiv"),
+        s.file,
         true,
         &[
-            &item("new-todo", tr("New To-Do", "Nytt gjøremål"), Some("CmdOrCtrl+N"))?,
-            &item("new-heading", tr("New Heading", "Ny overskrift"), Some("CmdOrCtrl+Shift+N"))?,
-            &item("new-project", tr("New Project", "Nytt prosjekt"), Some("CmdOrCtrl+Alt+N"))?,
-            &item("new-area", tr("New Area", "Nytt område"), None)?,
+            &item("new-todo", s.new_todo, Some("CmdOrCtrl+N"))?,
+            &item("new-heading", s.new_heading, Some("CmdOrCtrl+Shift+N"))?,
+            &item("new-project", s.new_project, Some("CmdOrCtrl+Alt+N"))?,
+            &item("new-area", s.new_area, None)?,
             &sep()?,
-            &item("add-issue", tr("Add from GitHub or GitLab…", "Legg til fra GitHub eller GitLab …"), None)?,
+            &item("add-issue", s.add_issue, None)?,
             &sep()?,
-            &item("print", tr("Print…", "Skriv ut …"), Some("CmdOrCtrl+P"))?,
+            &item("print", s.print, Some("CmdOrCtrl+P"))?,
             &sep()?,
-            &PredefinedMenuItem::close_window(app, Some(tr("Close Window", "Lukk vindu")))?,
+            &PredefinedMenuItem::close_window(app, Some(s.close_window))?,
         ],
     )?;
 
     let edit = Submenu::with_items(
         app,
-        tr("Edit", "Rediger"),
+        s.edit,
         true,
         &[
             // not the system ones, which only know about text fields
-            &item("undo", tr("Undo", "Angre"), Some("CmdOrCtrl+Z"))?,
-            &item("redo", tr("Redo", "Gjør om"), Some("CmdOrCtrl+Shift+Z"))?,
+            &item("undo", s.undo, Some("CmdOrCtrl+Z"))?,
+            &item("redo", s.redo, Some("CmdOrCtrl+Shift+Z"))?,
             &sep()?,
-            &PredefinedMenuItem::cut(app, Some(tr("Cut", "Klipp ut")))?,
-            &PredefinedMenuItem::copy(app, Some(tr("Copy", "Kopier")))?,
-            &PredefinedMenuItem::paste(app, Some(tr("Paste", "Lim inn")))?,
-            &PredefinedMenuItem::select_all(app, Some(tr("Select All", "Merk alt")))?,
+            &PredefinedMenuItem::cut(app, Some(s.cut))?,
+            &PredefinedMenuItem::copy(app, Some(s.copy))?,
+            &PredefinedMenuItem::paste(app, Some(s.paste))?,
+            &PredefinedMenuItem::select_all(app, Some(s.select_all))?,
             &sep()?,
-            &item("find", tr("Quick Find", "Hurtigsøk"), Some("CmdOrCtrl+F"))?,
+            &item("find", s.quick_find, Some("CmdOrCtrl+F"))?,
             &sep()?,
-            &item("duplicate", tr("Duplicate To-Do", "Dupliser gjøremål"), Some("CmdOrCtrl+D"))?,
-            &item("delete", tr("Delete To-Do", "Slett gjøremål"), None)?,
+            &item("duplicate", s.duplicate, Some("CmdOrCtrl+D"))?,
+            &item("delete", s.delete, None)?,
         ],
     )?;
 
     let items = Submenu::with_items(
         app,
-        tr("Items", "Gjøremål"),
+        s.items,
         true,
         &[
-            &item("complete", tr("Complete", "Fullfør"), Some("CmdOrCtrl+K"))?,
-            &item("cancel", tr("Cancel", "Avlys"), Some("CmdOrCtrl+Alt+K"))?,
+            &item("complete", s.complete, Some("CmdOrCtrl+K"))?,
+            &item("cancel", s.cancel, Some("CmdOrCtrl+Alt+K"))?,
             &sep()?,
-            &item("today", tr("Start Today", "Start i dag"), Some("CmdOrCtrl+T"))?,
-            &item("evening", tr("Start This Evening", "Start i kveld"), Some("CmdOrCtrl+E"))?,
-            &item("anytime", tr("Start Anytime", "Start når som helst"), Some("CmdOrCtrl+R"))?,
-            &item("someday", tr("Start Someday", "Start en gang"), Some("CmdOrCtrl+O"))?,
-            &item("when", tr("When…", "Når…"), Some("CmdOrCtrl+S"))?,
-            &item("deadline", tr("Deadline…", "Frist…"), Some("CmdOrCtrl+Shift+D"))?,
-            &item("repeat", tr("Repeat…", "Gjenta…"), Some("CmdOrCtrl+Shift+R"))?,
-            &item("move", tr("Move…", "Flytt…"), Some("CmdOrCtrl+Shift+M"))?,
+            &item("today", s.start_today, Some("CmdOrCtrl+T"))?,
+            &item("evening", s.start_evening, Some("CmdOrCtrl+E"))?,
+            &item("anytime", s.start_anytime, Some("CmdOrCtrl+R"))?,
+            &item("someday", s.start_someday, Some("CmdOrCtrl+O"))?,
+            &item("when", s.when, Some("CmdOrCtrl+S"))?,
+            &item("deadline", s.deadline, Some("CmdOrCtrl+Shift+D"))?,
+            &item("repeat", s.repeat, Some("CmdOrCtrl+Shift+R"))?,
+            &item("move", s.move_to, Some("CmdOrCtrl+Shift+M"))?,
         ],
     )?;
 
@@ -106,19 +102,19 @@ pub fn build(app: &AppHandle, norwegian: bool) -> tauri::Result<Menu<Wry>> {
     app.manage(SidebarItem(toggle.clone()));
     let view = Submenu::with_items(
         app,
-        tr("View", "Vis"),
+        s.view,
         true,
         &[
-            &item("go-inbox", tr("Inbox", "Innboks"), Some("CmdOrCtrl+1"))?,
-            &item("go-today", tr("Today", "I dag"), Some("CmdOrCtrl+2"))?,
-            &item("go-upcoming", tr("Upcoming", "Kommende"), Some("CmdOrCtrl+3"))?,
-            &item("go-anytime", tr("Anytime", "Når som helst"), Some("CmdOrCtrl+4"))?,
-            &item("go-someday", tr("Someday", "En gang"), Some("CmdOrCtrl+5"))?,
-            &item("go-logbook", tr("Logbook", "Loggbok"), Some("CmdOrCtrl+6"))?,
+            &item("go-inbox", s.inbox, Some("CmdOrCtrl+1"))?,
+            &item("go-today", s.today, Some("CmdOrCtrl+2"))?,
+            &item("go-upcoming", s.upcoming, Some("CmdOrCtrl+3"))?,
+            &item("go-anytime", s.anytime, Some("CmdOrCtrl+4"))?,
+            &item("go-someday", s.someday, Some("CmdOrCtrl+5"))?,
+            &item("go-logbook", s.logbook, Some("CmdOrCtrl+6"))?,
             &sep()?,
             &toggle,
             &sep()?,
-            &PredefinedMenuItem::fullscreen(app, Some(tr("Enter Full Screen", "Bruk fullskjerm")))?,
+            &PredefinedMenuItem::fullscreen(app, Some(s.full_screen))?,
         ],
     )?;
 
@@ -126,17 +122,17 @@ pub fn build(app: &AppHandle, norwegian: bool) -> tauri::Result<Menu<Wry>> {
     let window = Submenu::with_id_and_items(
         app,
         tauri::menu::WINDOW_SUBMENU_ID,
-        tr("Window", "Vindu"),
+        s.window,
         true,
         &[
-            &PredefinedMenuItem::minimize(app, Some(tr("Minimize", "Minimer")))?,
-            &PredefinedMenuItem::maximize(app, Some(tr("Zoom", "Zoom")))?,
+            &PredefinedMenuItem::minimize(app, Some(s.minimize))?,
+            &PredefinedMenuItem::maximize(app, Some(s.zoom))?,
             &sep()?,
-            &PredefinedMenuItem::bring_all_to_front(app, Some(tr("Bring All to Front", "Legg alle fremst")))?,
+            &PredefinedMenuItem::bring_all_to_front(app, Some(s.bring_all_to_front))?,
         ],
     )?;
 
-    let help = Submenu::with_id_and_items(app, tauri::menu::HELP_SUBMENU_ID, tr("Help", "Hjelp"), true, &[])?;
+    let help = Submenu::with_id_and_items(app, tauri::menu::HELP_SUBMENU_ID, s.help, true, &[])?;
 
     Menu::with_items(app, &[&app_menu, &file, &edit, &items, &view, &window, &help])
 }
